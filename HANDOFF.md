@@ -34,7 +34,7 @@ Rules for both tracks:
 
 ## The shared format: `site-data/`
 
-Track A writes these files and Track B reads them. They hold made-up demo data now. Track A will overwrite the same files with model output, so the website needs no code change. `python3 contract/check.py` checks the format and must pass before Track A pushes new data.
+Track A writes these files and Track B reads them. They now hold real model output. `python3 contract/check.py` checks the format and must pass before Track A pushes new data.
 
 **`meta.json`**: one object.
 
@@ -53,6 +53,7 @@ Track A writes these files and Track B reads them. They hold made-up demo data n
 |---|---|---|---|---|
 | `id` | yes | yes | yes | Unique string |
 | `name` | yes | yes | yes | Text to display |
+| `neighborhood` | yes | yes | | Neighborhood name. Use it for menus: there are about 2,400 areas. A drain's neighborhood is its area's. |
 | `bbox` | yes | | | `[west, south, east, north]` |
 | `area_id` | | yes | yes | The area it belongs to |
 | `line` | | yes | | Path as `[[lat, lon], ...]` |

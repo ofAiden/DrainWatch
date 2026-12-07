@@ -59,7 +59,24 @@ Search shows the first match, so anyone on a long street may see a block that is
 
 Route and How it works are wider than a phone screen. Put each table inside `<div style="overflow-x:auto">`.
 
-**You're done when** every page loads without errors at 390 and 1280 pixels wide, nothing runs off the screen, and these searches find nothing in `web/`: "never as the answer", "Open-Meteo", "FloodNet", "How deep it could get", "Simulated depth", "nspection priority".
+### 8. Use today's weather
+
+The "Right now" button already gets rain from Open-Meteo. Keep it and add the three parts below. Both services answer browser requests from any site and need no key; I checked both on December 7. If a request fails, show nothing extra: the site must still work.
+
+**a. Show official flood alerts.** In `chrome()` in `web/app.js`, after the notice, fetch `https://api.weather.gov/alerts/active?point=32.76,-117.13`. Keep the features whose `properties.event` contains "Flood", such as Flood Watch, Flood Warning, Flash Flood Warning and Flood Advisory. For each, show a red note that starts with the Weather Service's name, because the warning is theirs, not ours: `National Weather Service: ${event}. ${headline}`, linked to `https://www.weather.gov/sgx/`. In "Right now", make the same request with the person's own `point=lat,lon`, rounded to 2 decimals, and put any flood alert above the answer.
+
+**b. Choose the storm from the forecast.** When the map page loads, fetch `https://api.open-meteo.com/v1/forecast?latitude=32.76&longitude=-117.13&hourly=precipitation&forecast_hours=24&timezone=auto` and add up `hourly.precipitation`. If `stormFor(mm)` returns a storm, select it and show above the map: "Forecast for San Diego: X mm of rain in the next 24 hours, closest to a moderate storm. The map shows that storm." If it returns `null`, keep the saved or default storm and show nothing. If the person then chooses a storm, their choice stays for the rest of the visit.
+
+**c. Fix three things in "Right now".**
+- Change the heading "Low flood risk right now" to "No storm near you right now". Our ratings say where flooding gets reported in a storm. They don't measure risk on a dry day.
+- The comment above `stormFor` says "at or below", but the code picks the nearest storm. Fix the comment.
+- Where the rain amount is shown, add `Rain data: <a href="https://open-meteo.com/">Open-Meteo.com</a>`. Open-Meteo's free service asks for this credit.
+
+In `web/index.html`, add to the privacy line: "When the page opens, it asks Open-Meteo and the National Weather Service for San Diego's forecast and alerts. This doesn't send your location."
+
+**To test:** flood alerts are rare, so change the alerts URL for a moment to `https://api.weather.gov/alerts/active?event=Flood%20Warning`, which covers the whole country, then change it back. In the browser's developer tools, block `api.weather.gov` and `api.open-meteo.com` and check that every page still loads.
+
+**You're done when** every page loads without errors at 390 and 1280 pixels wide, nothing runs off the screen, and these searches find nothing in `web/`: "never as the answer", "FloodNet", "How deep it could get", "Simulated depth", "nspection priority".
 
 ## What we can and can't say
 
@@ -69,6 +86,8 @@ This applies to the site, the PDF and the video.
 |---|---|
 | It predicts where flooding is likely to be reported | It predicts floods, or it warns people |
 | It ranked the flooded block higher 80% of the time, against 76% for counting past reports nearby | It is 80% accurate |
+| The National Weather Service has issued a Flood Warning | DrainWatch warns of flooding |
+| 20 mm of rain is forecast, close to our moderate storm | Your street will flood today |
 | It ranks drains by flood risk where they are | It finds clogged drains |
 | Severity is an estimate for the neighborhood, learned from one storm | It predicts how deep the water will get on your street |
 | The photo model was tested on culvert photos | The photo model works on San Diego drains |

@@ -7,13 +7,17 @@ import json
 import numpy as np
 import pandas as pd
 import shapely
+from scipy.spatial import cKDTree
 from scipy.stats import spearmanr
 from sklearn.metrics import roc_auc_score
 
+import depth
 import sandiego as sd
 from download import BLOCK, RAW
 
 BOOTSTRAPS = 500
+NWS_SEASONS = (2022, 2023, 2024, 2025, 2026)
+NWS_KM = 1  # the Weather Service gives places to 0.01 degrees, about 1 km
 AUC = "AUC: 0.5 is guessing, 1 is perfect"
 
 
@@ -56,6 +60,23 @@ def roads(rows):
     return check("Roads the City lists as flooding in rain", f"Ranking accuracy ({AUC})", y.sum(), sd.squares(b), scores, lambda s, i: roc_auc_score(y[i], s[i]))
 
 
+def nws(rows):
+    """Blocks within 1 km of a flood the National Weather Service logged that season, each season predicted from earlier ones only."""
+    r = pd.read_csv(RAW / "nws_reports.csv")
+    t = pd.to_datetime(r.valid)
+    r = r.assign(season=t.dt.year + (t.dt.month >= 7))
+    b = rows[(rows.storm == "heavy") & rows.season.isin(NWS_SEASONS)]
+    flat = lambda lat, lon: np.c_[lat, lon * np.cos(np.radians(32.8))] * 111.2  # km
+    y = np.zeros(len(b), bool)
+    for s, g in r[r.season.isin(NWS_SEASONS)].groupby("season"):
+        k = (b.season == s).to_numpy()
+        y[k] = cKDTree(flat(g.lat, g.lon)).query(flat(b.lat[k], b.lon[k]))[0] <= NWS_KM
+    scores = {"DrainWatch": b.model, "Counting past flood reports nearby": b.flood_near_1, "Reporting habits alone": b.habits}
+    season = b.season.to_numpy()
+    return check("Places the National Weather Service logged flooding, 2021 to 2026 (blocks within 1 km)", f"Ranking accuracy within a season ({AUC})",
+                 y.sum(), sd.squares(b), scores, lambda s, i: within(y[i], s[i], season[i]))
+
+
 def homes(rows):
     """Homes flooded in January 2024, by census block group, predicted with only what was known by July 2023."""
     b = rows[(rows.season == 2023) & (rows.storm == "heavy")]
@@ -73,9 +94,23 @@ def homes(rows):
     out = check("Neighborhoods where 3 or more homes flooded, January 2024", f"Ranking accuracy ({AUC})", y.sum(), square, names,
                 lambda s, i: roc_auc_score(y[i], s[i]) if 0 < y[i].sum() else np.nan)
     k = (f["size"] >= 5).to_numpy()
-    depth = f["median"].to_numpy()[k]
+    deep = f["median"].to_numpy()[k]
     return out + check("How deep the water was in homes, January 2024", "Rank correlation with depth (0 is none, 1 is perfect)", k.sum(), square[k],
-                       {m: s[k] for m, s in names.items()}, lambda s, i: spearmanr(s[i], depth[i])[0])
+                       {m: s[k] for m, s in names.items()}, lambda s, i: spearmanr(s[i], deep[i])[0])
+
+
+def depths(rows):
+    """Water depth in homes in January 2024, learned from other neighborhoods in the same storm, with ratings from before July 2023."""
+    b = rows[(rows.season == 2023) & (rows.storm == "heavy")]
+    a = depth.block_groups(b.assign(rating=b.model.rank(pct=True)))
+    a.to_csv(depth.GROUPS)
+    out = []
+    for inches, words in zip(depth.DEPTHS, ("4 inches", "a foot")):
+        y = (a[f"wet_{inches}"] >= 3).to_numpy()
+        names = {"DrainWatch depth model": depth.held_out(a, inches), "Simulated ponding alone": a.pond75, "FEMA flood zone": a.flood_zone}
+        out += check(f"Neighborhoods where 3 or more homes got {words} of water or more, January 2024 (learned from other neighborhoods)",
+                     f"Ranking accuracy ({AUC})", y.sum(), a.square.to_numpy(), names, lambda s, i: roc_auc_score(y[i], s[i]) if 0 < y[i].sum() < y[i].size else np.nan)
+    return out
 
 
 def drains(rows):
@@ -89,16 +124,19 @@ def drains(rows):
     y, watershed = x.cleaned.to_numpy(bool), x.wma.to_numpy()
     square = pd.factorize(pd.Series(list(zip(x.lat // 0.03, x.lon // 0.03))))[0]
     return check("Drains that needed cleaning, July 2022 to June 2023", f"Ranking accuracy within a watershed ({AUC})", y.sum(), square,
-                 {"DrainWatch": x.model, "Cleaned the year before": x.before}, lambda s, i: within(y[i], s[i], watershed[i]))
+                 {"DrainWatch": x.model, "Cleaned the year before": x.before,
+                  "DrainWatch, ties broken by cleaning history": x.model.rank(method="dense") + 0.5 * x.before,
+                  "Cleaned the year before, then DrainWatch": x.before + 0.5 * x.model.rank(pct=True)}, lambda s, i: within(y[i], s[i], watershed[i]))
 
 
 def main():
     _, places, reports, rain, end = sd.load()
     rows = sd.season_rows(places, reports, rain, end)
-    rows["model"] = sd.unseen(rows, (2022, 2023, 2026), sd.MODEL_FEATURES)
-    (RAW / "sd_checks.json").write_text(json.dumps(roads(rows) + homes(rows) + drains(rows), indent=1))
+    rows["model"] = sd.unseen(rows, sorted({2022, 2023, *NWS_SEASONS}), sd.MODEL_FEATURES)
+    (RAW / "sd_checks.json").write_text(json.dumps(roads(rows) + nws(rows) + homes(rows) + depths(rows) + drains(rows), indent=1))
 
 
 if __name__ == "__main__":
+    assert within(np.array([0, 1, 0, 1]), np.array([1, 1, 2, 2]) + 0.5 * np.array([0, 1, 0, 1]), np.zeros(4)) == 0.75  # ties broken: 0.5 without
     assert within(np.array([0, 1, 0, 1]), np.array([1, 2, 9, 8]), np.array([0, 0, 1, 1])) == 0.5
     main()

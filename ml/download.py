@@ -22,6 +22,7 @@ FEMA_ZONES = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServe
 SD_HOSTED = "https://webmaps.sandiego.gov/arcgis/rest/services/Hosted/{}/FeatureServer/0/query"
 BLOCK_GROUPS = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/11/query"
 FEMA_HOMES = "https://www.fema.gov/api/open/v2/IndividualsAndHouseholdsProgramValidRegistrations"
+NWS_REPORTS = "https://mesonet.agron.iastate.edu/geojson/lsr.php"
 SD_BOX = "-117.3,32.5,-116.9,33.12"
 BLOCK = 0.00125  # degrees; about 125 m
 
@@ -197,6 +198,15 @@ def fema_homes():
             return pd.DataFrame(out).rename(columns={"censusGeoid": "geoid", "waterLevel": "water_in", "floodDamage": "flooded", "inspnReturned": "inspected"})
 
 
+def nws_reports():
+    """Floods the National Weather Service logged in San Diego County, 2018 to now. Places are given to about 1 km."""
+    out = []
+    for year in range(2018, pd.Timestamp.today().year + 1):
+        out += [f["properties"] for f in get(NWS_REPORTS, sts=f"{year}01010000", ets=f"{year + 1}01010000", wfos="SGX").json()["features"]]
+    d = pd.DataFrame(out)
+    return d[(d.county.str.upper() == "SAN DIEGO") & d.typetext.isin(["FLOOD", "FLASH FLOOD"])][["valid", "typetext", "city", "source", "lat", "lon", "remark"]]
+
+
 def sd_report_counts():
     """How many reports about anything except water each block files per year: a measure of reporting habits."""
     parts = []
@@ -226,7 +236,7 @@ def main():
     RAW.mkdir(exist_ok=True)
     failed = []
     for job in (floodnet_flagged, floodnet_days, floodnet_sensors, nyc_basins, sd_drains, sd_pipes, sd_flood_zones, sd_streets, sd_inspections, sd_flood_roads,
-                sd_block_groups, fema_homes, sd_reports,
+                sd_block_groups, fema_homes, nws_reports, sd_reports,
                 sd_report_counts, nyc_311):
         path = RAW / f"{job.__name__}.csv"
         if path.exists():

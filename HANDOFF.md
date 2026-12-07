@@ -1,0 +1,116 @@
+# DrainWatch: two-track handoff
+
+Two sessions build DrainWatch at the same time. Track A builds the model and Track B builds the website. They share only the JSON files in `site-data/`, whose format is fixed below.
+
+## The project
+
+DrainWatch ranks which San Diego areas and storm drains a city crew should inspect before rain, and explains each rank in plain words. A person decides what to inspect. It never issues flood warnings and we never claim it prevents floods.
+
+It is an entry for the 2027 Presidential SI Challenge. The working demo is due **December 21, 2026**; the submission closes December 23 at 2:00 pm Pacific.
+
+## Who owns what
+
+| | Track A: model | Track B: website |
+|---|---|---|
+| Folder on this Mac | `/Users/aidenlee/DrainWatch` | `/Users/aidenlee/DrainWatch-web` (its own clone) |
+| Writes only to | `ml/`, `site-data/`, `contract/`, and root files (`README.md`, `HANDOFF.md`, `.gitignore`) | `web/`, `vision/` |
+| Reads | anything | anything |
+| Hardware | CPU | GPU (PyTorch `mps`) |
+| First job | Flood-risk model | Website |
+| Second job | Held-out neighborhood tests, results | Drain-photo debris model |
+
+Rules for both tracks:
+
+1. Never edit a file the other track owns. If you need a change there, ask the user to relay it.
+2. Push small commits straight to `main`: `git pull --rebase origin main && git push origin main`. A rebase conflict means someone broke rule 1, so stop and tell the user. Never force-push.
+3. Keep Python packages in your own clone: `python3 -m venv --system-site-packages .venv`. scikit-learn, pandas and PyTorch are already installed system-wide.
+4. Keep raw downloads in `ml/raw/` or `vision/raw/`. Both are gitignored.
+5. Commit messages follow Conventional Commits 1.0.0, with no attribution trailers. Use the scope `ml`, `data`, `web` or `vision`.
+
+## The shared format: `site-data/`
+
+Track A writes these files and Track B reads them. They hold made-up demo data now. Track A will overwrite the same files with model output, so the website needs no code change. `python3 contract/check.py` checks the format and must pass before Track A pushes new data.
+
+**`meta.json`**: one object.
+
+| Field | Meaning |
+|---|---|
+| `status` | `"demo"` or `"model"`. While it is `"demo"`, the site must show a visible demo-data label. |
+| `generated` | Date, `YYYY-MM-DD` |
+| `city`, `center` | City name and `[lat, lon]` for the opening map view |
+| `storms` | List of `{id, label, rain_mm_24h}`, the choices in the storm selector. Read this list; do not hard-code it. |
+| `caveats` | List of sentences to show on the How it works page |
+
+**`areas.json`** (map squares) and **`drains.json`** (at most 2,000 drains): lists of objects.
+
+| Field | Areas | Drains | Meaning |
+|---|---|---|---|
+| `id` | yes | yes | Unique string |
+| `name` | yes | yes | Text to display |
+| `bbox` | yes | | `[west, south, east, north]` |
+| `area_id`, `lat`, `lon` | | yes | The area it belongs to, and its position |
+| `confidence` | yes | yes | `"high"`, `"medium"` or `"low"` |
+| `by_storm` | yes | yes | One entry per storm id: `{score, priority, reasons}` |
+| `facts` | yes | yes | `{reports_12mo, reports_total, tree_count, elevation_m, debris_score, photo_url}`. Any value may be `null`; hide the row when it is. |
+
+In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`. `reasons` holds one to three plain sentences.
+
+**`results.json`**: accuracy rows, `{test, model, metric, value, ci_low, ci_high, n}`. The confidence limits may be `null`. The list is empty until the model has been tested.
+
+Changes to this format may only add fields.
+
+## Track A: model
+
+1. **Data** (`ml/`): download scripts for drains, reports, rainfall, terrain and trees.
+2. **Model**: predict flood severity by area from rainfall, terrain, trees, drains and report history. Rank drains within areas.
+3. **Tests**: hold out whole neighborhoods. Compare with a rule based on past complaints, and report it plainly if the model does not win.
+4. **Export**: write `site-data/` with `status: "model"`.
+
+Get It Done reports are a feature and a baseline in this project, **never the training label**. FloodNet's measured flood depths in New York are the candidate label.
+
+Checked on December 6:
+
+| Source | Finding |
+|---|---|
+| NYC FloodNet flood events, `aq7i-eu5q` on `data.cityofnewyork.us` | Listed, updated December 1, 2026. Includes `max_depth_inches`, start and end times. Sensor locations are in `kb2e-tjy3`. Rows not downloaded yet. |
+| NYC catch basins `2w2g-fk3i`, trees `hn5i-inap`, 311 reports `erm2-nwe9` | The first two are listed. The one 311 query tried returned a 503. |
+| San Diego drains, `webmaps.sandiego.gov/arcgis/rest/services/StormWater/SWD_Public/MapServer/2` | Listed without a login. Not queried yet. |
+| San Diego Get It Done, `seshat.datasd.org/get_it_done_reports/` | 2023 and 2024 downloaded. Useful types: Street Flooded (3,072 rows), Stormwater / DRAIN INLET (4,033), ROW Maintenance / FLOODED (832). About 95% of rows whose type mentions storm, drain or flood have coordinates. January 22, 2024 is the peak day. |
+| Rainfall, `archive-api.open-meteo.com` | Works without a key |
+
+## Track B: website, then photo model
+
+### Website (`web/`)
+
+A static site: plain HTML, CSS and JavaScript with Leaflet, no build step and no sign-in. Fetch data from `../site-data/`. To run it, start `python3 -m http.server 8000` in the repo root and open `http://localhost:8000/web/`.
+
+| Page | What it needs |
+|---|---|
+| Inspection map (home) | Map of areas and drains by priority, a ranked list beside it, area and storm selectors, and a "Top 20 to inspect" button |
+| Drain detail | Photo if there is one, the facts, and the reasons for its rank |
+| Route export | Printable and downloadable (CSV) list in a sensible driving order |
+| How it works | Data sources, what the model can and can't tell you, and the accuracy table from `site-data/results.json` plus `vision/results.json` if it exists |
+| About | The problem and the competition. Leave team names and contact details as placeholders. |
+
+It is done when:
+
+- a first-time user reaches a ranked list in two clicks or fewer;
+- every rank shows its reasons in plain words and a confidence label;
+- priority is shown with text or an icon as well as color;
+- it works at phone width and by keyboard, and loads quickly on a slow connection;
+- every page says DrainWatch supports inspection decisions and does not issue flood warnings;
+- the demo-data label shows while `meta.status` is `"demo"`;
+- empty `results.json` and `null` facts do not break a page;
+- text from the JSON files is inserted as text, not as HTML.
+
+### Photo model (`vision/`), after the website works
+
+Train a small pretrained image classifier to tell blocked from clear drain openings, using public culvert and litter photos (ICOB, the Zenodo culvert sets, TACO). **Nobody has checked yet that these can be downloaded**, so check first and tell the user if they can't.
+
+Report accuracy on held-out images in `vision/results.json`, using the same row format as `site-data/results.json`. Keep culvert and curb-inlet results separate, and do not claim that culvert photos represent San Diego curb inlets.
+
+## When the tracks meet
+
+1. **Now**: the format and demo data are on `main`, so both tracks can start.
+2. **Model ready**: Track A pushes real `site-data/`. Track B pulls and checks every page.
+3. **Both done**: Track B turns on GitHub Pages if the user agrees. Both check the live demo together.

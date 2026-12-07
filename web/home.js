@@ -1,0 +1,79 @@
+DW.chrome("index.html");
+DW.load().then(D => {
+  const {el} = DW;
+  const {meta, areas, streets, areaById} = D;
+  let storm, selected = null;
+  const map = DW.makeMap("map", meta);
+  const areaLayer = L.layerGroup().addTo(map), streetLayer = L.layerGroup().addTo(map);
+  document.getElementById("controls").prepend(DW.stormSelect(meta, s => { storm = s; draw(); if (selected) show(selected); }));
+  storm = document.getElementById("storm").value;
+  document.getElementById("legend").append(DW.legend("Risk: "));
+  const answer = document.getElementById("answer");
+  answer.tabIndex = -1;
+
+  const list = document.getElementById("names");
+  const index = [...streets.map(s => ({kind: "street", item: s})), ...areas.map(a => ({kind: "area", item: a}))];
+  index.forEach(x => list.append(el("option", {value: x.item.name})));
+
+  function draw() {
+    areaLayer.clearLayers(); streetLayer.clearLayers();
+    for (const a of areas) {
+      const p = a.by_storm[storm].priority, [w, s, e, n] = a.bbox;
+      L.rectangle([[s, w], [n, e]], {color: DW.COLOR[p], weight: 1, fillOpacity: .18})
+        .bindTooltip(`${a.name}: ${DW.WORD[p]} risk`).on("click", () => show({kind: "area", item: a})).addTo(areaLayer);
+    }
+    for (const st of streets) {
+      const p = st.by_storm[storm].priority;
+      L.polyline(st.line, {color: DW.COLOR[p], weight: p === "high" ? 7 : 5, dashArray: p === "low" ? "4 6" : null})
+        .bindTooltip(`${st.name}: ${DW.WORD[p]} risk`)
+        .on("click", e => { L.DomEvent.stop(e); show({kind: "street", item: st}); }).addTo(streetLayer);
+    }
+  }
+
+  function show(sel, note) {
+    selected = sel;
+    const it = sel.item, r = it.by_storm[storm], sev = DW.severity(meta, r.severity);
+    const stormLabel = meta.storms.find(s => s.id === storm).label;
+    answer.replaceChildren();
+    if (note) answer.append(el("p", {class: "muted"}, note));
+    answer.append(
+      el("h2", {}, it.name),
+      el("p", {class: "muted"}, sel.kind === "street" ? `Street in ${areaById[it.area_id]?.name || "unknown area"}` : "Area", ` · ${stormLabel}`),
+      el("p", {class: "big"}, "Flood risk: ", DW.badge(r.priority), " ", DW.conf(it.confidence)),
+      el("p", {class: "big"}, "How deep it could get: ", el("strong", {}, sev.label), el("br"), sev.description),
+      el("h3", {}, "Why"), el("ul", {}, r.reasons.map(t => el("li", {}, t))),
+      el("p", {class: "muted"}, `Ranking score ${r.score} of 100. This compares places with each other; it is not a chance of flooding.`));
+    if (sel.kind === "area") answer.append(el("p", {class: "muted"}, "Streets not drawn on the map are not proven safe. They share their area's risk."));
+    answer.focus();
+    if (sel.kind === "area") { const [w, s, e, n] = it.bbox; map.fitBounds([[s, w], [n, e]]); }
+    else map.fitBounds(it.line, {maxZoom: 16});
+  }
+
+  function search() {
+    const raw = document.getElementById("q").value.trim(), q = raw.toLowerCase();
+    if (!q) return;
+    const hit = index.find(x => x.item.name.toLowerCase() === q) || index.find(x => x.item.name.toLowerCase().includes(q));
+    if (hit) show(hit);
+    else answer.replaceChildren(el("p", {}, `Nothing named "${raw}" was found. Try another spelling, use your location, or click the map.`));
+  }
+  document.getElementById("go").addEventListener("click", search);
+  document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") search(); });
+
+  function locate(lat, lon) {
+    const c = Math.cos(lat * Math.PI / 180);
+    const d2 = p => (p[0] - lat) ** 2 + ((p[1] - lon) * c) ** 2;
+    let best = null, bd = Infinity;
+    for (const st of streets) for (const p of st.line) { const d = d2(p); if (d < bd) { bd = d; best = st; } }
+    if (best && Math.sqrt(bd) * 111000 < 150) return show({kind: "street", item: best}, "Nearest listed street to this spot:");
+    const area = areas.find(a => lon >= a.bbox[0] && lon <= a.bbox[2] && lat >= a.bbox[1] && lat <= a.bbox[3]);
+    if (area) return show({kind: "area", item: area}, "No higher-risk street is listed right here, so this is the area's risk:");
+    answer.replaceChildren(el("p", {}, "This spot is outside the areas DrainWatch covers."));
+  }
+  document.getElementById("loc").addEventListener("click", () => {
+    if (!navigator.geolocation) return answer.replaceChildren(el("p", {}, "Your browser cannot share location. Please search instead."));
+    navigator.geolocation.getCurrentPosition(p => locate(p.coords.latitude, p.coords.longitude),
+      () => answer.replaceChildren(el("p", {}, "Could not get your location. Please search instead.")));
+  });
+  map.on("click", e => locate(e.latlng.lat, e.latlng.lng));
+  draw();
+}).catch(DW.failed);

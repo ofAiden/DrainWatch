@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · DrainWatch</title>
+<link rel="stylesheet" href="style.css">
+
+<script src="app.js"></script>
+</head>
+<body>
+<main id="main">
+<h1>How it works</h1>
+<h2>What DrainWatch does</h2>
+<p>DrainWatch estimates which areas, streets and storm drains in San Diego are most likely to flood in a storm of a given size, how deep the water could get, and why. The score is a ranking from 0 to 100. <strong>It is not a probability of flooding.</strong></p>
+<h2>Severity levels</h2><ul id="levels"></ul>
+<h2>Storms</h2><ul id="storms"></ul>
+<h2>Data sources</h2>
+<ul>
+ <li>City of San Diego storm drain inventory</li>
+ <li>Get It Done resident reports of flooding and blocked drains (used as a clue and a comparison, never as the answer the model learns)</li>
+ <li>Historical rainfall from Open-Meteo</li>
+ <li>Terrain elevation and street tree records</li>
+ <li>Measured flood depths from NYC FloodNet sensors, used to teach the model what flooding looks like</li>
+ <li>Public drain and culvert photos for the debris photo model</li>
+</ul>
+<h2>What it can and cannot tell you</h2>
+<ul id="caveats">
+ <li>A street that is not shown is not proven safe. We show the risk of its area instead.</li>
+ <li>It does not predict any particular storm, and it is not a flood warning.</li>
+</ul>
+<h2>How accurate is it?</h2><div id="results"></div>
+</main>
+<script src="how.js"></script>
+</body>
+</html>

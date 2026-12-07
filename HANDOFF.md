@@ -74,7 +74,7 @@ Changes to this format may only add fields.
 3. **Tests**: hold out whole neighborhoods. Compare with a rule based on past complaints, and report it plainly if the model does not win.
 4. **Export**: write `site-data/` with `status: "model"`.
 
-Get It Done reports are a feature and a baseline in this project, **never the training label**. FloodNet's measured flood depths in New York are the candidate label.
+San Diego's model learns from Get It Done flood reports, with a correction for how much people in each block report anything at all. The site must therefore say it predicts *reported* flooding. New York's measured floods (FloodNet) test how much rain and local data help, but New York put its sensors only in suspected low spots, so they can't teach which streets flood.
 
 Checked on December 6:
 

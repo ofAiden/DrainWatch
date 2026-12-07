@@ -1,0 +1,149 @@
+"""Download the public data into ml/raw/. Safe to rerun: finished files are skipped.
+
+Run: python3 ml/download.py
+"""
+import io
+import time
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+RAW = Path(__file__).resolve().parent / "raw"
+NYC = "https://data.cityofnewyork.us"
+FLOODNET_CLEAN = "https://zenodo.org/api/records/23964158/files/floodnet_cleaned_nyc_v1.2.zip/content"
+GET_IT_DONE = "https://seshat.datasd.org/get_it_done_reports/get_it_done_requests_{}_datasd.csv"
+SD_DRAINS = "https://webmaps.sandiego.gov/arcgis/rest/services/StormWater/SWD_Public/MapServer/2/query"
+
+
+def get(url, **params):
+    """GET with retries; NYC Open Data often answers 500 or 503 for a minute or two."""
+    for wait in (5, 15, 30, 60, 120, None):
+        try:
+            r = requests.get(url, params=params or None, timeout=300)
+            if r.ok:
+                return r
+            error = f"HTTP {r.status_code}"
+            if r.status_code < 500 and r.status_code != 429:
+                break
+        except requests.RequestException as e:
+            error = type(e).__name__
+        if wait:
+            time.sleep(wait)
+    raise RuntimeError(f"{error} from {url}")
+
+
+def snake(df):
+    df.columns = [c.strip().lower().replace(" ", "_") for c in df.columns]
+    return df
+
+
+def nyc_table(dataset):
+    return snake(pd.read_csv(io.BytesIO(get(f"{NYC}/api/views/{dataset}/rows.csv", accessType="DOWNLOAD").content), low_memory=False))
+
+
+def floodnet_clean(name):
+    """Bian (2026), CC BY 4.0, doi.org/10.5281/zenodo.23964157: FloodNet checked against radar rain."""
+    return pd.read_csv(zipfile.ZipFile(io.BytesIO(get(FLOODNET_CLEAN).content)).open(f"floodnet_cleaned/{name}.csv"), low_memory=False)
+
+
+def floodnet_flagged():
+    return floodnet_clean("events_flagged")
+
+
+def floodnet_days():
+    return floodnet_clean("sensor_days_rain")
+
+
+def floodnet_sensors():
+    return nyc_table("kb2e-tjy3")
+
+
+def nyc_basins():
+    return nyc_table("2w2g-fk3i")[["unitid", "latitude", "longitude"]]
+
+
+def nyc_311_quarter(start):
+    """One quarter of complaints, saved on its own because the server is too unreliable for one long run."""
+    path = RAW / "nyc_311" / f"{start:%Y-%m}.csv"
+    end = start + pd.offsets.QuarterBegin(startingMonth=1)
+    if not path.exists():
+        part = pd.read_csv(io.StringIO(get(
+            f"{NYC}/resource/erm2-nwe9.csv",
+            **{"$select": "unique_key,created_date,descriptor,latitude,longitude",
+               "$where": "descriptor in('Street Flooding (SJ)', 'Catch Basin Clogged/Flooding (Use Comments) (SC)', 'Highway Flooding (SH)') "
+                         f"AND created_date >= '{start:%Y-%m-%d}' AND created_date < '{end:%Y-%m-%d}'",
+               "$limit": 100000}).text))
+        if len(part) == 100000:
+            raise RuntimeError(f"311 quarter {start:%Y-%m-%d} hit the row limit")
+        if end <= pd.Timestamp.today():  # the current quarter is still growing
+            path.parent.mkdir(exist_ok=True)
+            part.to_csv(path.with_suffix(".tmp"), index=False)
+            path.with_suffix(".tmp").rename(path)
+        print(f"  311 {start:%Y-%m}: {len(part):,}", flush=True)
+        return part
+    return pd.read_csv(path)
+
+
+def nyc_311():
+    """Clogged-basin and flooded-street complaints."""
+    with ThreadPoolExecutor(3) as pool:
+        parts = list(pool.map(nyc_311_quarter, pd.date_range("2020-01-01", pd.Timestamp.today(), freq="QS")))
+    return pd.concat(parts).dropna(subset=["latitude", "longitude"])
+
+
+def sd_drains():
+    parts, offset = [], 0
+    while True:
+        page = get(SD_DRAINS, where="1=1", outFields="OBJECTID,CODE,STATUS,LOC_DESC,CPCODE,LATITUDE,LONGITUDE",
+                   returnGeometry="true", outSR=4326, orderByFields="OBJECTID",
+                   resultOffset=offset, resultRecordCount=2000, f="json").json()
+        if "error" in page:
+            raise RuntimeError(page["error"])
+        rows = page["features"]
+        if not rows:
+            break
+        parts += [{**f["attributes"], "lon": f.get("geometry", {}).get("x"), "lat": f.get("geometry", {}).get("y")} for f in rows]
+        offset += len(rows)
+    return snake(pd.DataFrame(parts))
+
+
+def sd_reports():
+    """Get It Done reports about drains or flooded streets, 2016 to now."""
+    columns = ["service_request_id", "service_request_parent_id", "date_requested", "service_name", "service_name_detail",
+               "status", "lat", "lng", "comm_plan_name"]
+    parts = []
+    for name in [f"closed_{y}" for y in range(2016, pd.Timestamp.today().year + 1)] + ["open"]:
+        df = pd.read_csv(io.BytesIO(get(GET_IT_DONE.format(name)).content), usecols=columns, low_memory=False)
+        detail = df.service_name_detail.fillna("")
+        keep = (df.service_name == "Street Flooded") | ((df.service_name == "ROW Maintenance") & (detail == "FLOODED")) \
+            | ((df.service_name == "Stormwater") & detail.str.contains("DRAIN|CULVERT|CHANNEL"))
+        parts.append(df[keep])
+    return pd.concat(parts)
+
+
+def main():
+    RAW.mkdir(exist_ok=True)
+    failed = []
+    for job in (floodnet_flagged, floodnet_days, floodnet_sensors, nyc_basins, sd_drains, sd_reports, nyc_311):
+        path = RAW / f"{job.__name__}.csv"
+        if path.exists():
+            print(f"{path.name}: already here", flush=True)
+            continue
+        try:
+            df = job()
+        except Exception as e:  # one broken source should not stop the others
+            failed.append(path.name)
+            print(f"{path.name}: FAILED, {e}", flush=True)
+            continue
+        df.to_csv(path.with_suffix(".tmp"), index=False)
+        path.with_suffix(".tmp").rename(path)
+        print(f"{path.name}: {len(df):,} rows", flush=True)
+    if failed:
+        raise SystemExit(f"rerun to retry: {', '.join(failed)}")
+
+
+if __name__ == "__main__":
+    main()

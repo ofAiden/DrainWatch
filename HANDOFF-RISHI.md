@@ -41,8 +41,7 @@ We compared the ranking with City cleaning records. **It can't tell which drains
 
 Severity no longer comes from our simulation. It is learned from the depths FEMA recorded in homes after the January 2024 flood, for census neighborhoods, and only for heavy storms. Read the labels and descriptions from `meta.severity_levels` as before.
 
-- `web/home.js`: change "How deep it could get:" to "Deep water in a heavy storm:".
-- `web/drain.js`: change "Possible flooding:" to "Deep water in a heavy storm:". The next part joins two sentences with a comma and adds an extra period, so use `${sev.label}. ${sev.description} Score ${r.score} of 100`.
+- `web/home.js` and `web/drain.js`: change "Simulated depth:" to "Deep water in a heavy storm:".
 
 ### 4. Rename the confidence label
 
@@ -60,7 +59,7 @@ Search shows the first match, so anyone on a long street may see a block that is
 
 Route and How it works are wider than a phone screen. Put each table inside `<div style="overflow-x:auto">`.
 
-**You're done when** every page loads without errors at 390 and 1280 pixels wide, nothing runs off the screen, and these searches find nothing in `web/`: "never as the answer", "Open-Meteo", "FloodNet", "How deep it could get", "nspection priority".
+**You're done when** every page loads without errors at 390 and 1280 pixels wide, nothing runs off the screen, and these searches find nothing in `web/`: "never as the answer", "Open-Meteo", "FloodNet", "How deep it could get", "Simulated depth", "nspection priority".
 
 ## What we can and can't say
 

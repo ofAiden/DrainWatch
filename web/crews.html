@@ -12,13 +12,14 @@
 <body>
 <main id="main">
 <h1>Drains to inspect first</h1>
+<p>These drains are in the places most likely to flood. The ranking can't tell you which drains are clogged.</p>
 <div class="controls" id="controls">
- <div><label for="area">Area</label><select id="area"><option value="">All areas</option></select></div>
+ <div><label for="area">Neighborhood</label><select id="area"><option value="">All neighborhoods</option></select></div>
  <button id="top20">Top 20 to inspect</button>
  <a id="routelink" href="route.html">Export route</a>
 </div>
 <div class="split">
- <div><div id="map" class="map" role="region" aria-label="Map of drains by inspection priority"></div><div id="legend"></div></div>
+ <div><div id="map" class="map" role="region" aria-label="Map of drains by flood risk"></div><div id="legend"></div></div>
  <section class="panel"><h2 id="listhead" style="margin-top:0">Ranked drains</h2><ol class="rank" id="list"></ol></section>
 </div>
 </main>

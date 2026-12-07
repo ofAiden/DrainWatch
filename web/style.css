@@ -35,3 +35,6 @@ th,td{border:1px solid var(--line);padding:6px 8px;text-align:left}
 footer{padding:16px;color:var(--muted);font-size:.85rem;text-align:center}
 .legend{font-size:.85rem;display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
 @media print{header.site nav,.noprint,.notice button{display:none}body{background:#fff}}
+ul.choices{list-style:none;padding:0;max-height:55vh;overflow:auto}
+ul.choices li{padding:4px 0;border-bottom:1px solid var(--line)}
+ul.choices button{text-align:left}

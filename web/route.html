@@ -12,12 +12,12 @@
 <main id="main">
 <h1>Inspection route</h1>
 <div class="controls noprint" id="controls">
- <div><label for="area">Area</label><select id="area"><option value="">All areas</option></select></div>
+ <div><label for="area">Neighborhood</label><select id="area"><option value="">All neighborhoods</option></select></div>
  <div><label for="top">How many drains</label><select id="top"><option>10</option><option selected>20</option><option>50</option><option value="9999">All</option></select></div>
  <button id="print">Print</button><button id="csv" class="secondary">Download CSV</button>
 </div>
-<p class="muted">Drains are chosen by inspection priority, then put in a driving order: start at the top-priority drain and go to the nearest one not yet visited. Distances are straight-line estimates.</p>
-<table><thead><tr><th>Stop</th><th>Drain</th><th>Area</th><th>Priority</th><th>Score</th><th>Lat, lon</th><th>From last stop</th></tr></thead><tbody id="rows"></tbody></table>
+<p class="muted">Drains are chosen by flood risk, then put in a driving order: start at the highest-risk drain and go to the nearest one not yet visited. Distances are straight-line estimates.</p>
+<div style="overflow-x:auto"><table><thead><tr><th>Stop</th><th>Drain</th><th>Neighborhood</th><th>Flood risk</th><th>Score</th><th>Lat, lon</th><th>From last stop</th></tr></thead><tbody id="rows"></tbody></table></div>
 </main>
 <script src="ranking.js"></script>
 <script src="route.js"></script>

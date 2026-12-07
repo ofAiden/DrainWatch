@@ -13,7 +13,7 @@ DW.load().then(D => {
 
   const list = document.getElementById("names");
   const index = [...streets.map(s => ({kind: "street", item: s})), ...areas.map(a => ({kind: "area", item: a}))];
-  index.forEach(x => list.append(el("option", {value: x.item.name})));
+  [...new Set(index.map(x => x.item.name))].forEach(n => list.append(el("option", {value: n})));
 
   function draw() {
     areaLayer.clearLayers(); streetLayer.clearLayers();
@@ -40,7 +40,7 @@ DW.load().then(D => {
       el("h2", {}, it.name),
       el("p", {class: "muted"}, sel.kind === "street" ? `Street in ${areaById[it.area_id]?.name || "unknown area"}` : "Area", ` · ${stormLabel}`),
       el("p", {class: "big"}, "Flood risk: ", DW.badge(r.priority), " ", DW.conf(it.confidence)),
-      el("p", {class: "big"}, "How deep it could get: ", el("strong", {}, sev.label), el("br"), sev.description),
+      el("p", {class: "big"}, "Simulated depth: ", el("strong", {}, sev.label), el("br"), sev.description),
       el("h3", {}, "Why"), el("ul", {}, r.reasons.map(t => el("li", {}, t))),
       el("p", {class: "muted"}, `Ranking score ${r.score} of 100. This compares places with each other; it is not a chance of flooding.`));
     if (sel.kind === "area") answer.append(el("p", {class: "muted"}, "Streets not drawn on the map are not proven safe. They share their area's risk."));
@@ -52,9 +52,23 @@ DW.load().then(D => {
   function search() {
     const raw = document.getElementById("q").value.trim(), q = raw.toLowerCase();
     if (!q) return;
-    const hit = index.find(x => x.item.name.toLowerCase() === q) || index.find(x => x.item.name.toLowerCase().includes(q));
-    if (hit) show(hit);
-    else answer.replaceChildren(el("p", {}, `Nothing named "${raw}" was found. Try another spelling, use your location, or click the map.`));
+    const exact = index.filter(x => x.item.name.toLowerCase() === q);
+    const hits = exact.length ? exact : index.filter(x => x.item.name.toLowerCase().includes(q));
+    if (hits.length === 1) return show(hits[0]);
+    if (!hits.length) return answer.replaceChildren(el("p", {}, `Nothing named "${raw}" was found. Try another spelling, use your location, or click the map.`));
+    // Several blocks or areas match: let the person choose theirs.
+    const MAX = 50, where = x => x.kind === "street"
+      ? `Street block in ${x.item.neighborhood || areaById[x.item.area_id]?.neighborhood || areaById[x.item.area_id]?.name || "San Diego"}`
+      : `Area in ${x.item.neighborhood || "San Diego"}`;
+    hits.sort((a, b) => a.kind.localeCompare(b.kind) * -1 || a.item.name.localeCompare(b.item.name, undefined, {numeric: true}));
+    answer.replaceChildren(
+      el("h2", {}, `${hits.length} places match "${raw}"`),
+      el("p", {}, "Choose yours:"),
+      el("ul", {class: "choices"}, hits.slice(0, MAX).map(x => el("li", {},
+        el("button", {type: "button", class: "secondary", onclick: () => show(x)}, x.item.name), " ",
+        el("span", {class: "muted"}, where(x))))),
+      hits.length > MAX ? el("p", {class: "muted"}, `Showing the first ${MAX}. Type more of the name to narrow it down.`) : null);
+    answer.focus();
   }
   document.getElementById("go").addEventListener("click", search);
   document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") search(); });

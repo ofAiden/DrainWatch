@@ -43,7 +43,8 @@ const DW = (() => {
   }
 
   const badge = (level, prefix = "") => el("span", {class:"badge " + level}, `${ICON[level] || ""} ${prefix}${WORD[level] || level}`);
-  const conf = c => el("span", {class:"conf"}, `Confidence: ${WORD[c] || c}`);
+  const PAST = {high:"many", medium:"some", low:"few"};
+  const conf = c => el("span", {class:"conf"}, `Past reports: ${PAST[c] || c}`);
   const severity = (meta, id) => meta.severity_levels.find(s => s.id === id) || {label:id, description:""};
 
   function stormSelect(meta, onChange) {

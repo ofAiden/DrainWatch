@@ -12,24 +12,24 @@
 <main id="main">
 <h1>How it works</h1>
 <h2>What DrainWatch does</h2>
-<p>DrainWatch estimates which areas, streets and storm drains in San Diego are most likely to flood in a storm of a given size, how deep the water could get, and why. The score is a ranking from 0 to 100. <strong>It is not a probability of flooding.</strong></p>
+<p>DrainWatch estimates which areas, streets and storm drains in San Diego are most likely to flood in a storm of a given size, and why. The score is a ranking from 0 to 100. <strong>It is not a probability of flooding.</strong></p>
 <h2>Severity levels</h2><ul id="levels"></ul>
 <h2>Storms</h2><ul id="storms"></ul>
 <h2>Data sources</h2>
 <ul>
- <li>City of San Diego storm drain inventory</li>
- <li>Get It Done resident reports of flooding and blocked drains (used as a clue and a comparison, never as the answer the model learns)</li>
- <li>Historical rainfall from Open-Meteo</li>
- <li>Terrain elevation and street tree records</li>
- <li>Measured flood depths from NYC FloodNet sensors, used to teach the model what flooding looks like</li>
- <li>Public drain and culvert photos for the debris photo model</li>
+ <li>Get It Done reports of flooded streets and blocked drains. The model learns from the flood reports, so it predicts where flooding is likely to be <strong>reported</strong>.</li>
+ <li>Radar-measured rain, from the Iowa Environmental Mesonet</li>
+ <li>Ground elevation, paving and tree cover</li>
+ <li>City storm drains and storm pipes</li>
+ <li>FEMA flood zones</li>
 </ul>
 <h2>What it can and cannot tell you</h2>
 <ul id="caveats">
  <li>A street that is not shown is not proven safe. We show the risk of its area instead.</li>
  <li>It does not predict any particular storm, and it is not a flood warning.</li>
 </ul>
-<h2>How accurate is it?</h2><div id="results"></div>
+<h2>How accurate is it?</h2>
+<p>We tested DrainWatch on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 80% of the time. Counting past flood reports nearby got 76%, and guessing gets 50%.</p><div id="results"></div>
 </main>
 <script src="how.js"></script>
 </body>

@@ -11,12 +11,12 @@ DW.load().then(D => {
   if (url && /^(https?:\/\/|\.\.?\/)/.test(url)) {
     box.append(el("img", {src: url, alt: `Photo of ${d.name}`, loading: "lazy", style: "max-width:100%;max-height:360px;border-radius:6px"}));
   } else box.append(el("p", {class: "muted"}, "No photo of this drain yet."));
-  box.append(el("h2", {}, "Inspection priority by storm"));
+  box.append(el("h2", {}, "Flood risk by storm"));
   for (const s of storms) {
     const r = d.by_storm[s.id], sev = DW.severity(D.meta, r.severity);
     box.append(el("section", {class: "panel", style: "margin-bottom:10px" + (s.id === sid ? ";border:2px solid #0b57d0" : "")},
-      el("h3", {style: "margin-top:0"}, s.label, " ", DW.badge(r.priority, "Priority: ")),
-      el("p", {}, `Possible flooding: ${sev.label}, ${sev.description}. Score ${r.score} of 100 (a ranking, not a chance of flooding).`),
+      el("h3", {style: "margin-top:0"}, s.label, " ", DW.badge(r.priority, "Flood risk: ")),
+      el("p", {}, `Simulated depth: ${sev.label}. ${sev.description} Score ${r.score} of 100 (a ranking, not a chance of flooding).`),
       el("p", {style: "margin-bottom:0"}, "Why:"), el("ul", {}, r.reasons.map(t => el("li", {}, t)))));
   }
   box.append(el("h2", {}, "Facts"), DW.factsTable(d.facts));

@@ -1,0 +1,56 @@
+[
+ {
+  "test": "SIC culvert openings, held-out capture sessions (blocked vs clear)",
+  "model": "MobileNetV3 features + logistic regression",
+  "metric": "balanced accuracy",
+  "value": 0.726,
+  "ci_low": 0.643,
+  "ci_high": 0.904,
+  "n": 296
+ },
+ {
+  "test": "SIC culvert openings, held-out capture sessions (blocked vs clear)",
+  "model": "Baseline: always guess the most common class",
+  "metric": "balanced accuracy",
+  "value": 0.5,
+  "ci_low": 0.5,
+  "ci_high": 0.5,
+  "n": 296
+ },
+ {
+  "test": "VHD culvert openings, held-out capture sessions (blocked vs clear)",
+  "model": "MobileNetV3 features + logistic regression",
+  "metric": "balanced accuracy",
+  "value": 0.934,
+  "ci_low": 0.897,
+  "ci_high": 0.945,
+  "n": 1806
+ },
+ {
+  "test": "VHD culvert openings, held-out capture sessions (blocked vs clear)",
+  "model": "Baseline: always guess the most common class",
+  "metric": "balanced accuracy",
+  "value": 0.5,
+  "ci_low": 0.5,
+  "ci_high": 0.5,
+  "n": 1806
+ },
+ {
+  "test": "Trained on SIC, tested on VHD (blocked vs clear)",
+  "model": "MobileNetV3 features + logistic regression",
+  "metric": "balanced accuracy",
+  "value": 0.526,
+  "ci_low": 0.502,
+  "ci_high": 0.563,
+  "n": 4228
+ },
+ {
+  "test": "Trained on VHD, tested on SIC (blocked vs clear)",
+  "model": "MobileNetV3 features + logistic regression",
+  "metric": "balanced accuracy",
+  "value": 0.738,
+  "ci_low": 0.635,
+  "ci_high": 0.795,
+  "n": 1393
+ }
+]

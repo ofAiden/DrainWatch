@@ -13,3 +13,13 @@ Checked on 2026-12-06. Nothing has been downloaded yet.
 - Real blocked/clear culvert photos (ICOB) are not available without emailing the authors.
 - The only openly downloadable culvert data is synthetic (SIC) and lab (VHD). A model trained on them must be reported as such, and its accuracy must not be presented as accuracy on San Diego curb inlets.
 - None of the three sets shows curb inlets.
+
+## First model (vision/train.py)
+
+Frozen MobileNetV3 features with a logistic-regression head, trained on the Zenodo set. "Partially blocked" counts as blocked. Tests hold out whole capture sessions. Balanced accuracy (0.5 = guessing):
+
+- VHD lab images, held-out sessions: 0.93 (0.90 to 0.95)
+- SIC synthetic images, held-out sessions: 0.73 (0.64 to 0.90). Only 6 sessions, so the range is wide.
+- Trained on synthetic, tested on lab: 0.53, close to guessing. Trained on lab, tested on synthetic: 0.74.
+
+The model does poorly on images unlike the ones it was trained on, so expect it to do worse on real San Diego curb inlets than any number above. Do not use it to rank real drains until it is tested on real photos.

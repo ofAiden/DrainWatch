@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from shapely import STRtree, from_geojson, points
 
+import depth
 from download import BLOCK, RAW
 from sandiego import GROUPS, MODEL_FEATURES, STORM_MM, add_history, blocks_of, count, fit, levels, load, predict, season_rows
 
@@ -18,16 +19,17 @@ MAX_STREETS, MAX_DRAINS = 3000, 2000
 HIGH, MEDIUM = 90, 70  # of 100, across every block in every storm size
 LABELS = {"light": "Light rain", "moderate": "Moderate storm", "heavy": "Heavy storm"}
 SEVERITY = [
-    {"id": "minor", "label": "No deep water simulated", "description": "Our simulation shows little pooling here, but it misses many real floods. Don't treat this as safe."},
-    {"id": "moderate", "label": "Moderate", "description": "Water could pool enough to cover the curb. Simulated, not measured."},
-    {"id": "severe", "label": "Severe", "description": "Water could pool deep enough to stall a car. Simulated, not measured."},
+    {"id": "minor", "label": "Deep water unlikely", "description": "In places like this, few homes got 4 inches of water or more in the January 2024 flood. Streets can still flood. Don't treat this as safe."},
+    {"id": "moderate", "label": "Moderate", "description": "In a heavy storm, at least 1 in 100 homes here could get 4 inches of water or more. Learned from depths FEMA recorded in homes after the January 2024 flood."},
+    {"id": "severe", "label": "Severe", "description": "In a heavy storm, at least 1 in 100 homes here could get a foot of water or more. Learned from depths FEMA recorded in homes after the January 2024 flood."},
 ]
+CLEANED = {1: "City crews had to clean debris out of this drain in 2021-23", 2: "City crews had to clean debris out of this drain in both 2021-22 and 2022-23"}
 CAVEATS = [
     "Ratings predict where flooding is likely to be reported, not measured flooding. We correct for blocks that report more of everything, but not perfectly.",
     "The model is often wrong about a single block. A low rating does not mean a street is safe.",
-    "Severity comes from a simplified simulation. It only weakly matched the water depths FEMA recorded in homes after the January 2024 flood, and we found no public measurements of street flood depth.",
+    "Severity is learned from one storm, January 2024, using water depths FEMA recorded in homes, and is given for census neighborhoods (block groups), not single streets. It combines our rating with FEMA flood zones. Tested on other neighborhoods, it did about as well as FEMA flood zones alone, and it has not been tested on a second storm. It is for heavy storms only; for lighter storms we show deep water as unlikely. We found no public measurements of street flood depth.",
     "Confidence reflects how many past reports a place has, not how often its rating has proved right.",
-    "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing. Drains on the same block share a score.",
+    "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing; a drain's own cleaning history did better. Drains on the same block share a score, and those the City cleaned more often come first.",
     "Storm choices assume the same rain across the whole city. Real storms are uneven.",
     "DrainWatch is not a flood warning. Check weather.gov for warnings.",
 ]
@@ -52,14 +54,6 @@ def scores(rates):
 
 def level(score):
     return "high" if score >= HIGH else "medium" if score >= MEDIUM else "low"
-
-
-def severity(priority, pond_in, storm):
-    if storm == "heavy" and priority == "high" and pond_in >= 12:
-        return "severe"
-    if storm == "heavy" and priority != "low" and pond_in >= 4:
-        return "moderate"
-    return "minor"
 
 
 def plural(n, one, many):
@@ -100,12 +94,13 @@ def confidence(place):
     return "medium" if place.flood_reports or place.drain_reports >= 2 else "low"
 
 
-def entry(place, score, rate_, added, pond_in):
+def entry(place, score, rate_, added, deep, first_reason=None):
     by_storm = {}
     for storm in STORM_MM:
         priority = level(score[storm])
-        by_storm[storm] = {"score": int(score[storm]), "priority": priority, "severity": severity(priority, pond_in, storm),
-                           "reasons": reasons(place, rate_[storm], added[storm].loc[place.name], storm)}
+        why = reasons(place, rate_[storm], added[storm].loc[place.name], storm)
+        by_storm[storm] = {"score": int(score[storm]), "priority": priority, "severity": deep if storm == "heavy" else "minor",
+                           "reasons": [first_reason, *why][:3] if first_reason else why}
     facts = {"reports_12mo": int(place.reports_12mo), "reports_total": int(place.reports_total), "tree_count": None,
              "elevation_m": round(float(place.elevation_m)), "debris_score": None, "photo_url": None}
     return {"confidence": confidence(place), "by_storm": by_storm, "facts": facts}
@@ -122,6 +117,15 @@ def load_streets():
     line = [max(getattr(g, "geoms", [g]), key=lambda part: part.length) for g in from_geojson(d.geometry.values)]
     return pd.DataFrame({"id": "street-" + d.objectid.astype(str), "street": d.rd20full.map(tidy), "from": d.xstrt1.map(tidy), "to": d.xstrt2.map(tidy),
                          "neighborhood": d.cpname.map(tidy), "line": line, "mid": [g.interpolate(0.5, normalized=True) for g in line]})
+
+
+def times_cleaned(inlets):
+    """Fiscal years (2022, 2023) in which City crews cleaned debris out of each drain, matched by place to within about 5 m."""
+    d = pd.read_csv(RAW / "sd_inspections.csv")
+    d = d[(d.structure_type == "Inlet") & (d.cleaned_status == "Cleaned")].dropna(subset=["lat", "lon"]).drop_duplicates(["fiscal_year", "iamfloc"])
+    record, drain = STRtree(points(inlets.lon, inlets.lat)).query_nearest(points(d.lon, d.lat), max_distance=0.00005)
+    years = pd.DataFrame({"year": d.fiscal_year.to_numpy()[record], "drain": drain}).drop_duplicates()
+    return years.drain.value_counts().reindex(range(len(inlets)), fill_value=0).to_numpy()
 
 
 def main():
@@ -145,7 +149,11 @@ def main():
     areas = now.groupby(key).mean(numeric_only=True)
     areas[total] = now[total].groupby(key).sum()
     areas["elevation_m"] = now.elevation_m.groupby(key).min()
-    area_pond = now.pond_in.groupby(key).quantile(0.75)  # deep in at least a quarter of its blocks
+    # severity is learned and tested on census block groups, so each block takes its block group's
+    here = depth.features(now.assign(rating=rates["heavy"].rank(pct=True)))
+    learned = pd.read_csv(depth.GROUPS, dtype={"geoid": str}).set_index("geoid")
+    deep = pd.Series(depth.block_group_of(now.lat, now.lon), now.index).map(depth.severities(learned, here)).fillna("minor")
+    area_deep = deep.groupby(key).agg(lambda s: s.mode()[0])
     area_rates = rates.groupby(key).mean()
     area_added = {s: a.groupby(key).mean() for s, a in added.items()}
     area_score = scores(area_rates)
@@ -158,7 +166,7 @@ def main():
         s, w = k[0] * AREA * BLOCK, k[1] * AREA * BLOCK
         out_areas.append({"id": f"area-{k[0]}-{k[1]}", "name": f"{neighborhood[k]} {number[k]}", "neighborhood": neighborhood[k],
                           "bbox": [round(w, 5), round(s, 5), round(w + AREA * BLOCK, 5), round(s + AREA * BLOCK, 5)],
-                          **entry(place, area_score.loc[k], area_rates.loc[k], area_added, area_pond[k])})
+                          **entry(place, area_score.loc[k], area_rates.loc[k], area_added, area_deep[k])})
 
     # streets and drains, the riskiest blocks first
     overall = (rates / rates.mean()).mean(axis=1)
@@ -166,18 +174,22 @@ def main():
     streets = streets.assign(order=overall.reindex(streets.block).values).nlargest(MAX_STREETS, "order")
     out_streets = [{"id": t.id, "name": f"{t.street} ({t.start} to {t.to})" if t.start and t.to else t.street, "neighborhood": t.neighborhood,
                     "area_id": area_id(t.block), "line": [[round(y, 5), round(x, 5)] for x, y in t.line.simplify(0.00003).coords],
-                    **entry(now.loc[t.block], score.loc[t.block], rates.loc[t.block], added, now.pond_in[t.block])}
+                    **entry(now.loc[t.block], score.loc[t.block], rates.loc[t.block], added, deep[t.block])}
                    for t in streets.rename(columns={"from": "start"})[["id", "street", "neighborhood", "start", "to", "block", "line"]].itertuples()]
-    inlets = inlets.assign(block=blocks_of(inlets.lat, inlets.lon))
-    inlets = inlets.assign(order=overall.reindex(inlets.block).values).sort_values(["order", "pond_in"], ascending=False).head(MAX_DRAINS)
+    inlets = inlets.assign(block=blocks_of(inlets.lat, inlets.lon), cleaned=times_cleaned(inlets))
+    inlets = inlets.assign(order=overall.reindex(inlets.block).values).sort_values(["order", "cleaned", "pond_in"], ascending=False).head(MAX_DRAINS)
     inlets = inlets.assign(street=named.street.values[tree.nearest(points(inlets.lon, inlets.lat))])
     out_drains = [{"id": f"drain-{d.objectid}", "name": f"Drain {d.objectid} near {d.street}", "area_id": area_id(d.block),
                    "lat": round(d.lat, 6), "lon": round(d.lon, 6),
-                   **entry(now.loc[d.block], score.loc[d.block], rates.loc[d.block], added, d.pond_in)} for d in inlets.itertuples()]
+                   **entry(now.loc[d.block], score.loc[d.block], rates.loc[d.block], added, deep[d.block],
+                           CLEANED.get(d.cleaned))}
+                  for d in inlets.itertuples()]
+    for item, d in zip(out_drains, inlets.itertuples()):
+        item["facts"]["times_cleaned"] = int(d.cleaned)
 
     results = [r for r in json.loads((RAW / "sd_results.json").read_text())
                if r["test"].endswith("all storms") or r["model"] in ("DrainWatch", "Counting past flood reports nearby")]
-    results += [r for r in json.loads((RAW / "sd_checks.json").read_text()) if r["model"] != "Reporting habits alone"]
+    results += [r for r in json.loads((RAW / "sd_checks.json").read_text()) if r["model"] not in ("Reporting habits alone", "DrainWatch, ties broken by cleaning history")]
     meta = {"status": "model", "generated": f"{pd.Timestamp.today():%Y-%m-%d}", "city": "San Diego", "center": [32.76, -117.13],
             "storms": [{"id": s, "label": LABELS[s], "rain_mm_24h": mm} for s, mm in STORM_MM.items()],
             "severity_levels": SEVERITY, "caveats": CAVEATS}

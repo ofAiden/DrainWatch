@@ -3,6 +3,7 @@
 Run: python3 ml/download.py
 """
 import io
+import json
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +16,11 @@ RAW = Path(__file__).resolve().parent / "raw"
 NYC = "https://data.cityofnewyork.us"
 FLOODNET_CLEAN = "https://zenodo.org/api/records/23964158/files/floodnet_cleaned_nyc_v1.2.zip/content"
 GET_IT_DONE = "https://seshat.datasd.org/get_it_done_reports/get_it_done_requests_{}_datasd.csv"
-SD_DRAINS = "https://webmaps.sandiego.gov/arcgis/rest/services/StormWater/SWD_Public/MapServer/2/query"
+SD_STORMWATER = "https://webmaps.sandiego.gov/arcgis/rest/services/StormWater/SWD_Public/MapServer/{}/query"
+SD_STREETS = "https://seshat.datasd.org/gis_streets_repair_segs/sd_paving_segs_datasd.geojson"
+FEMA_ZONES = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query"
+SD_BOX = "-117.3,32.5,-116.9,33.12"
+BLOCK = 0.00125  # degrees; about 125 m
 
 
 def get(url, **params):
@@ -97,7 +102,7 @@ def nyc_311():
 def sd_drains():
     parts, offset = [], 0
     while True:
-        page = get(SD_DRAINS, where="1=1", outFields="OBJECTID,CODE,STATUS,LOC_DESC,CPCODE,LATITUDE,LONGITUDE",
+        page = get(SD_STORMWATER.format(2), where="1=1", outFields="OBJECTID,CODE,STATUS,LOC_DESC,CPCODE,LATITUDE,LONGITUDE",
                    returnGeometry="true", outSR=4326, orderByFields="OBJECTID",
                    resultOffset=offset, resultRecordCount=2000, f="json").json()
         if "error" in page:
@@ -108,6 +113,50 @@ def sd_drains():
         parts += [{**f["attributes"], "lon": f.get("geometry", {}).get("x"), "lat": f.get("geometry", {}).get("y")} for f in rows]
         offset += len(rows)
     return snake(pd.DataFrame(parts))
+
+
+def sd_pipes():
+    parts, offset = [], 0
+    while True:
+        page = get(SD_STORMWATER.format(6), where="1=1", outFields="OBJECTID,DIAMETER,WIDTH,INST_YR,FROM_LATITUDE,FROM_LONGITUDE,"
+                   "TO_LATITUDE,TO_LONGITUDE", returnGeometry="false", orderByFields="OBJECTID",
+                   resultOffset=offset, resultRecordCount=2000, f="json").json()
+        if "error" in page:
+            raise RuntimeError(page["error"])
+        if not page["features"]:
+            return snake(pd.DataFrame(parts))
+        parts += [f["attributes"] for f in page["features"]]
+        offset += len(page["features"])
+
+
+def sd_flood_zones():
+    """FEMA high-risk flood zones, one GeoJSON shape per row."""
+    parts, offset = [], 0
+    while True:
+        page = get(FEMA_ZONES, geometry=SD_BOX, geometryType="esriGeometryEnvelope", inSR=4326, outSR=4326,
+                   spatialRel="esriSpatialRelIntersects", where="SFHA_TF='T'", outFields="FLD_ZONE", maxAllowableOffset=0.00005,
+                   resultOffset=offset, resultRecordCount=200, f="geojson").json()["features"]
+        parts += [json.dumps(f["geometry"]) for f in page if f.get("geometry")]
+        offset += len(page)
+        if len(page) < 200:
+            return pd.DataFrame({"geometry": parts})
+
+
+def sd_streets():
+    features = [f for f in get(SD_STREETS).json()["features"] if f["geometry"]]
+    return pd.DataFrame([{**{k: f["properties"][k] for k in ("objectid", "rd20full", "xstrt1", "xstrt2", "cpname")},
+                          "geometry": json.dumps(f["geometry"])} for f in features])
+
+
+def sd_report_counts():
+    """How many reports about anything except water each block files per year: a measure of reporting habits."""
+    parts = []
+    for name in [f"closed_{y}" for y in range(2018, pd.Timestamp.today().year + 1)]:
+        df = pd.read_csv(io.BytesIO(get(GET_IT_DONE.format(name)).content), usecols=["date_requested", "service_name", "lat", "lng"], low_memory=False)
+        df = df[~df.service_name.isin(["Street Flooded", "Stormwater", "ROW Maintenance", "Stormwater Code Enforcement"])].dropna()
+        keys = [df.date_requested.str[:4].rename("year"), (df.lat // BLOCK).astype(int).rename("row"), (df.lng // BLOCK).astype(int).rename("col")]
+        parts.append(df.groupby(keys).size().rename("reports").reset_index())
+    return pd.concat(parts).groupby(["year", "row", "col"], as_index=False).reports.sum()
 
 
 def sd_reports():
@@ -127,7 +176,8 @@ def sd_reports():
 def main():
     RAW.mkdir(exist_ok=True)
     failed = []
-    for job in (floodnet_flagged, floodnet_days, floodnet_sensors, nyc_basins, sd_drains, sd_reports, nyc_311):
+    for job in (floodnet_flagged, floodnet_days, floodnet_sensors, nyc_basins, sd_drains, sd_pipes, sd_flood_zones, sd_streets, sd_reports,
+                sd_report_counts, nyc_311):
         path = RAW / f"{job.__name__}.csv"
         if path.exists():
             print(f"{path.name}: already here", flush=True)

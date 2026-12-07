@@ -10,7 +10,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import numpy as np
 import pandas as pd
 from PIL import Image
-from scipy.ndimage import maximum_filter, uniform_filter
+from scipy.ndimage import find_objects, label, maximum_filter, uniform_filter
 from sklearn.neighbors import BallTree
 
 from download import RAW, get
@@ -82,16 +82,20 @@ def priority_flood(z):
     return np.array(filled).reshape(z.shape) - z, np.array(upstream, float).reshape(z.shape)
 
 
+def tile_ground(x, y):
+    """Ground elevation for a tile and its eight neighbors, and the size of a pixel in metres."""
+    z = np.block([[tile_elevation(x + dx, y + dy) for dx in (-1, 0, 1)] for dy in (-1, 0, 1)])
+    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 0.5) / 2 ** ZOOM))))
+    return np.maximum(z, 0), 156543.034 * math.cos(math.radians(lat)) / 2 ** ZOOM  # the tiles include the sea floor
+
+
 def tile_terrain(xy):
     """Terrain features for one tile, using its eight neighbors for context."""
     x, y = xy
     path = RAW / "terrain" / f"features_{ZOOM}_{x}_{y}.npy"
     if path.exists():
         return np.load(path)
-    z = np.block([[tile_elevation(x + dx, y + dy) for dx in (-1, 0, 1)] for dy in (-1, 0, 1)])
-    z = np.maximum(z, 0)  # the tiles include the sea floor
-    lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 0.5) / 2 ** ZOOM))))
-    metres = 156543.034 * math.cos(math.radians(lat)) / 2 ** ZOOM
+    z, metres = tile_ground(x, y)
     gy, gx = np.gradient(z, metres)
     sink, upstream = priority_flood(z)
     layers = [z] + [z - uniform_filter(z, 2 * round(r / metres) + 1) for r in (150, 500)] + [
@@ -113,6 +117,56 @@ def terrain(lat, lon):
     px, py = ((x - tx) * TILE).astype(int), ((y - ty) * TILE).astype(int)
     values = np.array([data[a, b][:, r, c] for a, b, r, c in zip(tx.tolist(), ty.tolist(), py, px)])
     return pd.DataFrame(values, columns=["elevation_m"] + TERRAIN)
+
+
+# ---- simulated ponding ----
+
+RUNOFF, PIPES_MM = 0.7, 15  # share of rain that runs off, and rain the pipes carry away; set before any testing
+
+
+def ponded(sink, upstream, rain_mm):
+    """Depth of water in metres once a storm's runoff has drained into each hollow."""
+    runoff = max(0, RUNOFF * rain_mm - PIPES_MM) / 1000
+    hollows, _ = label(sink > 0.03, np.ones((3, 3)))
+    out = np.zeros_like(sink)
+    for i, box in enumerate(find_objects(hollows), 1):
+        inside = hollows[box] == i
+        deep = np.sort(sink[box][inside])[::-1]
+        inflow = upstream[box][inside].max() * runoff  # water volume, in units of one cell's area
+        if inflow < deep.sum():  # lower the water level until the hollow holds just the inflow
+            held, cells = np.cumsum(deep), np.arange(1, len(deep) + 1)
+            k = min(np.searchsorted(held - cells * np.r_[deep[1:], 0], inflow), len(deep) - 1)
+            drop = (held[k] - inflow) / cells[k]
+        else:
+            drop = 0
+        out[box][inside] = np.maximum(sink[box][inside] - drop, 0)
+    return out
+
+
+def tile_ponding(args):
+    x, y, rains = args
+    path = RAW / "terrain" / f"ponding_{ZOOM}_{x}_{y}_{'_'.join(map(str, rains))}.npy"
+    if path.exists():
+        return np.load(path)
+    z, _ = tile_ground(x, y)
+    sink, upstream = priority_flood(z)
+    out = np.stack([maximum_filter(ponded(sink, upstream, r), 3)[TILE:2 * TILE, TILE:2 * TILE] for r in rains]).astype("float32")
+    np.save(path, out)
+    return out
+
+
+def ponding(lat, lon, rains):
+    """Simulated water depth in inches at each place, one column per storm size. Good for ranking, not for exact depths."""
+    x, y = tile_xy(lat, lon)
+    tx, ty = np.floor(x).astype(int), np.floor(y).astype(int)
+    tiles = sorted(set(zip(tx.tolist(), ty.tolist())))
+    around = {(a + dx, b + dy) for a, b in tiles for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda t: tile_elevation(*t), around))
+    with ProcessPoolExecutor(8) as pool:
+        data = dict(zip(tiles, pool.map(tile_ponding, [(a, b, tuple(rains)) for a, b in tiles])))
+    px, py = ((x - tx) * TILE).astype(int), ((y - ty) * TILE).astype(int)
+    return np.array([data[a, b][:, r, c] for a, b, r, c in zip(tx.tolist(), ty.tolist(), py, px)]) / 0.0254
 
 
 # ---- land cover ----
@@ -176,6 +230,10 @@ if __name__ == "__main__":  # self-check: a 1 m deep bowl on a slope must fill, 
     sink, upstream = priority_flood(z)
     assert sink[0, 0] == 0 and 0.5 < sink[20, 19] <= 1.0, sink[20, 19]
     assert upstream[:, 0].sum() > upstream[:, 39].sum()
+    few, many = ponded(sink, upstream, 30), ponded(sink, upstream, 5000)
+    assert ponded(sink, upstream, 10).max() == 0 and 0 < few.max() < many.max() and np.allclose(many, np.where(sink > 0.03, sink, 0))
+    filled = upstream[sink > 0.03].max() * (RUNOFF * 30 - PIPES_MM) / 1000
+    assert np.isclose(few.sum(), filled), (few.sum(), filled)  # water is conserved
     assert len(within(tree([32.7], [-117.1]), [32.7009], [-117.1], 120)[0]) == 1
     assert len(within(tree([32.7], [-117.1]), [32.7009], [-117.1], 80)[0]) == 0
     print("features ok")

@@ -10,7 +10,7 @@ import pandas as pd
 from shapely import STRtree, from_geojson, points
 
 from download import BLOCK, RAW
-from sandiego import GROUPS, MODEL_FEATURES, STORM_MM, add_history, blocks_of, count, fit, levels, load, predict, storm_rows
+from sandiego import GROUPS, MODEL_FEATURES, STORM_MM, add_history, blocks_of, count, fit, levels, load, predict, season_rows
 
 SITE = RAW.parent.parent / "site-data"
 AREA = 4  # blocks across, so an area is about 500 m
@@ -75,6 +75,8 @@ def reasons(place, rate_, added, storm):
         text = None
         if group == "history" and place.flood_reports:
             text = f"{plural(place.flood_reports, 'rainy-day flood report', 'rainy-day flood reports')} here in the past five years"
+        elif group == "history" and place.flood_near_1 >= 0.2:  # about one report in five years, right next door
+            text = "Rainy-day flooding has been reported on nearby blocks"
         elif group == "history" and place.drain_reports:
             text = f"{plural(place.drain_reports, 'drain problem', 'drain problems')} reported here in the past five years"
         elif group == "low_ground" and place.pond_in >= 4 and storm == "heavy":
@@ -124,7 +126,7 @@ def load_streets():
 
 def main():
     inlets, places, reports, rain, end = load()
-    model = fit(storm_rows(add_history(places, reports, pd.Timestamp("2023-07-01")), reports, rain, end), MODEL_FEATURES)
+    model = fit(season_rows(places, reports, rain, end), MODEL_FEATURES)
     now = add_history(places, reports, end + pd.Timedelta(days=1))
     floods = reports[reports.flood]
     now["reports_total"] = count(now, floods)

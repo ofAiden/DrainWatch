@@ -4,7 +4,12 @@ Two sessions build DrainWatch at the same time. Track A builds the model and Tra
 
 ## The project
 
-DrainWatch ranks which San Diego areas and storm drains a city crew should inspect before rain, and explains each rank in plain words. A person decides what to inspect. It never issues flood warnings and we never claim it prevents floods.
+DrainWatch shows which San Diego areas and streets are likely to flood in a storm, how badly, and why. It has two audiences, in this order:
+
+1. **Residents**: "Is my street at risk, how bad could it get, and why?"
+2. **City crews**: "Which drains should we inspect first before it rains?"
+
+It shows estimated risk for planning. It does not issue live flood warnings, and we never claim it prevents floods. Point people to the National Weather Service for warnings.
 
 It is an entry for the 2027 Presidential SI Challenge. The working demo is due **December 21, 2026**; the submission closes December 23 at 2:00 pm Pacific.
 
@@ -38,22 +43,25 @@ Track A writes these files and Track B reads them. They hold made-up demo data n
 | `status` | `"demo"` or `"model"`. While it is `"demo"`, the site must show a visible demo-data label. |
 | `generated` | Date, `YYYY-MM-DD` |
 | `city`, `center` | City name and `[lat, lon]` for the opening map view |
+| `severity_levels` | List of `{id, label, description}` from least to most severe, with depths in plain words. Read this list; do not hard-code it. |
 | `storms` | List of `{id, label, rain_mm_24h}`, the choices in the storm selector. Read this list; do not hard-code it. |
 | `caveats` | List of sentences to show on the How it works page |
 
-**`areas.json`** (map squares) and **`drains.json`** (at most 2,000 drains): lists of objects.
+**`areas.json`** (map squares), **`streets.json`** (at most 3,000 street segments) and **`drains.json`** (at most 2,000 drains): lists of objects. `streets.json` holds only the streets most at risk, so a street that is missing from it is not proven safe. Show the risk of the area it is in instead.
 
-| Field | Areas | Drains | Meaning |
-|---|---|---|---|
-| `id` | yes | yes | Unique string |
-| `name` | yes | yes | Text to display |
-| `bbox` | yes | | `[west, south, east, north]` |
-| `area_id`, `lat`, `lon` | | yes | The area it belongs to, and its position |
-| `confidence` | yes | yes | `"high"`, `"medium"` or `"low"` |
-| `by_storm` | yes | yes | One entry per storm id: `{score, priority, reasons}` |
-| `facts` | yes | yes | `{reports_12mo, reports_total, tree_count, elevation_m, debris_score, photo_url}`. Any value may be `null`; hide the row when it is. |
+| Field | Areas | Streets | Drains | Meaning |
+|---|---|---|---|---|
+| `id` | yes | yes | yes | Unique string |
+| `name` | yes | yes | yes | Text to display |
+| `bbox` | yes | | | `[west, south, east, north]` |
+| `area_id` | | yes | yes | The area it belongs to |
+| `line` | | yes | | Path as `[[lat, lon], ...]` |
+| `lat`, `lon` | | | yes | Position |
+| `confidence` | yes | yes | yes | `"high"`, `"medium"` or `"low"` |
+| `by_storm` | yes | yes | yes | One entry per storm id: `{score, priority, severity, reasons}` |
+| `facts` | yes | yes | yes | `{reports_12mo, reports_total, tree_count, elevation_m, debris_score, photo_url}`. Any value may be `null`; hide the row when it is. |
 
-In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`. `reasons` holds one to three plain sentences.
+In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`; call it "risk" for areas and streets and "inspection priority" for drains. `severity` is an id from `meta.severity_levels`. `reasons` holds one to three plain sentences.
 
 **`results.json`**: accuracy rows, `{test, model, metric, value, ci_low, ci_high, n}`. The confidence limits may be `null`. The list is empty until the model has been tested.
 
@@ -62,7 +70,7 @@ Changes to this format may only add fields.
 ## Track A: model
 
 1. **Data** (`ml/`): download scripts for drains, reports, rainfall, terrain and trees.
-2. **Model**: predict flood severity by area from rainfall, terrain, trees, drains and report history. Rank drains within areas.
+2. **Model**: predict flood risk and severity (depth) by area and street from rainfall, terrain, trees, drains and report history. Rank drains within areas.
 3. **Tests**: hold out whole neighborhoods. Compare with a rule based on past complaints, and report it plainly if the model does not win.
 4. **Export**: write `site-data/` with `status: "model"`.
 
@@ -86,7 +94,8 @@ A static site: plain HTML, CSS and JavaScript with Leaflet, no build step and no
 
 | Page | What it needs |
 |---|---|
-| Inspection map (home) | Map of areas and drains by priority, a ranked list beside it, area and storm selectors, and a "Top 20 to inspect" button |
+| Flood risk map (home, for residents) | Map of areas and streets by risk, a storm selector, and a way to find your own street: search by street or area name, or "use my location". The answer leads with risk, how deep it could get, and why, in everyday words |
+| For city crews | Map of drains by inspection priority, a ranked list beside it, an area selector, and a "Top 20 to inspect" button |
 | Drain detail | Photo if there is one, the facts, and the reasons for its rank |
 | Route export | Printable and downloadable (CSV) list in a sensible driving order |
 | How it works | Data sources, what the model can and can't tell you, and the accuracy table from `site-data/results.json` plus `vision/results.json` if it exists |
@@ -94,11 +103,12 @@ A static site: plain HTML, CSS and JavaScript with Leaflet, no build step and no
 
 It is done when:
 
-- a first-time user reaches a ranked list in two clicks or fewer;
+- a resident finds the risk and severity for their own street in two steps or fewer, and a crew member reaches a ranked drain list in two clicks or fewer;
+- a resident's location or search text never leaves their device;
 - every rank shows its reasons in plain words and a confidence label;
-- priority is shown with text or an icon as well as color;
+- risk, severity and priority are shown with text or an icon as well as color;
 - it works at phone width and by keyboard, and loads quickly on a slow connection;
-- every page says DrainWatch supports inspection decisions and does not issue flood warnings;
+- every page says DrainWatch shows estimated risk, does not issue flood warnings, and links to weather.gov;
 - the demo-data label shows while `meta.status` is `"demo"`;
 - empty `results.json` and `null` facts do not break a page;
 - text from the JSON files is inserted as text, not as HTML.

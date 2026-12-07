@@ -23,6 +23,23 @@
    "rain_mm_24h": 50
   }
  ],
+ "severity_levels": [
+  {
+   "id": "minor",
+   "label": "Minor",
+   "description": "Puddles, less than 4 inches deep"
+  },
+  {
+   "id": "moderate",
+   "label": "Moderate",
+   "description": "4 to 12 inches, up to about the middle of a car tire"
+  },
+  {
+   "id": "severe",
+   "label": "Severe",
+   "description": "More than 12 inches, deep enough to float many cars"
+  }
+ ],
  "caveats": [
   "This is made-up demo data. It says nothing about real drains or streets."
  ]

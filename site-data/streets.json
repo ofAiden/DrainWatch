@@ -1,0 +1,2507 @@
+[
+ {
+  "id": "demo-street-1-1",
+  "name": "Demo Street 1-1",
+  "area_id": "demo-area-1",
+  "line": [
+   [
+    32.702,
+    -117.169
+   ],
+   [
+    32.702,
+    -117.159
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 40,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 69,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 99,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 2,
+   "reports_total": 10,
+   "tree_count": 12,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-1-2",
+  "name": "Demo Street 1-2",
+  "area_id": "demo-area-1",
+  "line": [
+   [
+    32.705,
+    -117.169
+   ],
+   [
+    32.705,
+    -117.159
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 27,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 47,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 67,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 23,
+   "tree_count": 12,
+   "elevation_m": 58,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-1-3",
+  "name": "Demo Street 1-3",
+  "area_id": "demo-area-1",
+  "line": [
+   [
+    32.708,
+    -117.169
+   ],
+   [
+    32.708,
+    -117.159
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 36,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 62,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 89,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 22,
+   "tree_count": null,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-2-1",
+  "name": "Demo Street 2-1",
+  "area_id": "demo-area-2",
+  "line": [
+   [
+    32.702,
+    -117.157
+   ],
+   [
+    32.702,
+    -117.147
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 8,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 14,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 20,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 13,
+   "tree_count": 9,
+   "elevation_m": 47,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-2-2",
+  "name": "Demo Street 2-2",
+  "area_id": "demo-area-2",
+  "line": [
+   [
+    32.705,
+    -117.157
+   ],
+   [
+    32.705,
+    -117.147
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 9,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 15,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 22,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 28,
+   "tree_count": null,
+   "elevation_m": 36,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-2-3",
+  "name": "Demo Street 2-3",
+  "area_id": "demo-area-2",
+  "line": [
+   [
+    32.708,
+    -117.157
+   ],
+   [
+    32.708,
+    -117.147
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 15,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 27,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 38,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 6,
+   "reports_total": 7,
+   "tree_count": null,
+   "elevation_m": 46,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-3-1",
+  "name": "Demo Street 3-1",
+  "area_id": "demo-area-3",
+  "line": [
+   [
+    32.702,
+    -117.145
+   ],
+   [
+    32.702,
+    -117.135
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 14,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: many street trees that can drop leaves",
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 24,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: many street trees that can drop leaves",
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 34,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: many street trees that can drop leaves",
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 5,
+   "reports_total": 19,
+   "tree_count": null,
+   "elevation_m": 29,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-3-2",
+  "name": "Demo Street 3-2",
+  "area_id": "demo-area-3",
+  "line": [
+   [
+    32.705,
+    -117.145
+   ],
+   [
+    32.705,
+    -117.135
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 3,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 5,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 7,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 2,
+   "reports_total": 16,
+   "tree_count": 43,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-3-3",
+  "name": "Demo Street 3-3",
+  "area_id": "demo-area-3",
+  "line": [
+   [
+    32.708,
+    -117.145
+   ],
+   [
+    32.708,
+    -117.135
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 11,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 19,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 27,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 2,
+   "reports_total": 11,
+   "tree_count": 19,
+   "elevation_m": 49,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-4-1",
+  "name": "Demo Street 4-1",
+  "area_id": "demo-area-4",
+  "line": [
+   [
+    32.702,
+    -117.133
+   ],
+   [
+    32.702,
+    -117.123
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 16,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 28,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 40,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 6,
+   "reports_total": 10,
+   "tree_count": 58,
+   "elevation_m": 67,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-4-2",
+  "name": "Demo Street 4-2",
+  "area_id": "demo-area-4",
+  "line": [
+   [
+    32.705,
+    -117.133
+   ],
+   [
+    32.705,
+    -117.123
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 24,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 42,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 59,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 5,
+   "reports_total": 19,
+   "tree_count": 26,
+   "elevation_m": 71,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-4-3",
+  "name": "Demo Street 4-3",
+  "area_id": "demo-area-4",
+  "line": [
+   [
+    32.708,
+    -117.133
+   ],
+   [
+    32.708,
+    -117.123
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 29,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 51,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 73,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 5,
+   "reports_total": 6,
+   "tree_count": 23,
+   "elevation_m": 67,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-5-1",
+  "name": "Demo Street 5-1",
+  "area_id": "demo-area-5",
+  "line": [
+   [
+    32.712,
+    -117.169
+   ],
+   [
+    32.712,
+    -117.159
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 27,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 47,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 67,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 5,
+   "reports_total": 6,
+   "tree_count": 44,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-5-2",
+  "name": "Demo Street 5-2",
+  "area_id": "demo-area-5",
+  "line": [
+   [
+    32.715,
+    -117.169
+   ],
+   [
+    32.715,
+    -117.159
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 34,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 60,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 86,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 1,
+   "reports_total": 6,
+   "tree_count": null,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-5-3",
+  "name": "Demo Street 5-3",
+  "area_id": "demo-area-5",
+  "line": [
+   [
+    32.718,
+    -117.169
+   ],
+   [
+    32.718,
+    -117.159
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 27,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 48,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 68,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 6,
+   "reports_total": 10,
+   "tree_count": 23,
+   "elevation_m": 17,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-6-1",
+  "name": "Demo Street 6-1",
+  "area_id": "demo-area-6",
+  "line": [
+   [
+    32.712,
+    -117.157
+   ],
+   [
+    32.712,
+    -117.147
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 14,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: few drains for the size of the area",
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 25,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: few drains for the size of the area",
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 35,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: few drains for the size of the area",
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 22,
+   "tree_count": 74,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-6-2",
+  "name": "Demo Street 6-2",
+  "area_id": "demo-area-6",
+  "line": [
+   [
+    32.715,
+    -117.157
+   ],
+   [
+    32.715,
+    -117.147
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 14,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 24,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 35,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 7,
+   "tree_count": 9,
+   "elevation_m": 42,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-6-3",
+  "name": "Demo Street 6-3",
+  "area_id": "demo-area-6",
+  "line": [
+   [
+    32.718,
+    -117.157
+   ],
+   [
+    32.718,
+    -117.147
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 18,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 32,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 46,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 19,
+   "tree_count": 37,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-7-1",
+  "name": "Demo Street 7-1",
+  "area_id": "demo-area-7",
+  "line": [
+   [
+    32.712,
+    -117.145
+   ],
+   [
+    32.712,
+    -117.135
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 10,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 18,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 25,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 15,
+   "tree_count": null,
+   "elevation_m": 11,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-7-2",
+  "name": "Demo Street 7-2",
+  "area_id": "demo-area-7",
+  "line": [
+   [
+    32.715,
+    -117.145
+   ],
+   [
+    32.715,
+    -117.135
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 13,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 23,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 32,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 12,
+   "tree_count": null,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-7-3",
+  "name": "Demo Street 7-3",
+  "area_id": "demo-area-7",
+  "line": [
+   [
+    32.718,
+    -117.145
+   ],
+   [
+    32.718,
+    -117.135
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 14,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 25,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 36,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 22,
+   "tree_count": null,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-8-1",
+  "name": "Demo Street 8-1",
+  "area_id": "demo-area-8",
+  "line": [
+   [
+    32.712,
+    -117.133
+   ],
+   [
+    32.712,
+    -117.123
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 12,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 21,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 30,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 9,
+   "tree_count": null,
+   "elevation_m": 70,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-8-2",
+  "name": "Demo Street 8-2",
+  "area_id": "demo-area-8",
+  "line": [
+   [
+    32.715,
+    -117.133
+   ],
+   [
+    32.715,
+    -117.123
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 7,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 12,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 18,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 4,
+   "reports_total": 26,
+   "tree_count": 20,
+   "elevation_m": 106,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-8-3",
+  "name": "Demo Street 8-3",
+  "area_id": "demo-area-8",
+  "line": [
+   [
+    32.718,
+    -117.133
+   ],
+   [
+    32.718,
+    -117.123
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 5,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 8,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 12,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 1,
+   "reports_total": 25,
+   "tree_count": null,
+   "elevation_m": 108,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-9-1",
+  "name": "Demo Street 9-1",
+  "area_id": "demo-area-9",
+  "line": [
+   [
+    32.722,
+    -117.169
+   ],
+   [
+    32.722,
+    -117.159
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 15,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 26,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 37,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 5,
+   "reports_total": 30,
+   "tree_count": 26,
+   "elevation_m": 52,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-9-2",
+  "name": "Demo Street 9-2",
+  "area_id": "demo-area-9",
+  "line": [
+   [
+    32.725,
+    -117.169
+   ],
+   [
+    32.725,
+    -117.159
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 16,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 29,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 41,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 5,
+   "reports_total": 29,
+   "tree_count": 68,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-9-3",
+  "name": "Demo Street 9-3",
+  "area_id": "demo-area-9",
+  "line": [
+   [
+    32.728,
+    -117.169
+   ],
+   [
+    32.728,
+    -117.159
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 28,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 49,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 70,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 4,
+   "reports_total": 10,
+   "tree_count": 44,
+   "elevation_m": 40,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-10-1",
+  "name": "Demo Street 10-1",
+  "area_id": "demo-area-10",
+  "line": [
+   [
+    32.722,
+    -117.157
+   ],
+   [
+    32.722,
+    -117.147
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 3,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 4,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 6,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 2,
+   "reports_total": 6,
+   "tree_count": 50,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-10-2",
+  "name": "Demo Street 10-2",
+  "area_id": "demo-area-10",
+  "line": [
+   [
+    32.725,
+    -117.157
+   ],
+   [
+    32.725,
+    -117.147
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 12,
+   "tree_count": 14,
+   "elevation_m": 8,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-10-3",
+  "name": "Demo Street 10-3",
+  "area_id": "demo-area-10",
+  "line": [
+   [
+    32.728,
+    -117.157
+   ],
+   [
+    32.728,
+    -117.147
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 27,
+   "tree_count": null,
+   "elevation_m": 54,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-11-1",
+  "name": "Demo Street 11-1",
+  "area_id": "demo-area-11",
+  "line": [
+   [
+    32.722,
+    -117.145
+   ],
+   [
+    32.722,
+    -117.135
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 34,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 59,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 84,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 6,
+   "reports_total": 23,
+   "tree_count": 63,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-11-2",
+  "name": "Demo Street 11-2",
+  "area_id": "demo-area-11",
+  "line": [
+   [
+    32.725,
+    -117.145
+   ],
+   [
+    32.725,
+    -117.135
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 38,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 66,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 94,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 4,
+   "reports_total": 9,
+   "tree_count": 10,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-11-3",
+  "name": "Demo Street 11-3",
+  "area_id": "demo-area-11",
+  "line": [
+   [
+    32.728,
+    -117.145
+   ],
+   [
+    32.728,
+    -117.135
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 39,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 69,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 98,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 6,
+   "tree_count": 48,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-12-1",
+  "name": "Demo Street 12-1",
+  "area_id": "demo-area-12",
+  "line": [
+   [
+    32.722,
+    -117.133
+   ],
+   [
+    32.722,
+    -117.123
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 30,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 52,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 75,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 4,
+   "reports_total": 16,
+   "tree_count": 37,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-12-2",
+  "name": "Demo Street 12-2",
+  "area_id": "demo-area-12",
+  "line": [
+   [
+    32.725,
+    -117.133
+   ],
+   [
+    32.725,
+    -117.123
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 25,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 43,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 62,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 2,
+   "reports_total": 18,
+   "tree_count": 26,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-12-3",
+  "name": "Demo Street 12-3",
+  "area_id": "demo-area-12",
+  "line": [
+   [
+    32.728,
+    -117.133
+   ],
+   [
+    32.728,
+    -117.123
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 26,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 45,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 64,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 24,
+   "tree_count": 50,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-13-1",
+  "name": "Demo Street 13-1",
+  "area_id": "demo-area-13",
+  "line": [
+   [
+    32.732,
+    -117.169
+   ],
+   [
+    32.732,
+    -117.159
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 16,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 27,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 39,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 24,
+   "tree_count": null,
+   "elevation_m": 36,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-13-2",
+  "name": "Demo Street 13-2",
+  "area_id": "demo-area-13",
+  "line": [
+   [
+    32.735,
+    -117.169
+   ],
+   [
+    32.735,
+    -117.159
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 28,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 48,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 69,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 6,
+   "reports_total": 9,
+   "tree_count": null,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-13-3",
+  "name": "Demo Street 13-3",
+  "area_id": "demo-area-13",
+  "line": [
+   [
+    32.738,
+    -117.169
+   ],
+   [
+    32.738,
+    -117.159
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 23,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 41,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 59,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 6,
+   "reports_total": 18,
+   "tree_count": 71,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-14-1",
+  "name": "Demo Street 14-1",
+  "area_id": "demo-area-14",
+  "line": [
+   [
+    32.732,
+    -117.157
+   ],
+   [
+    32.732,
+    -117.147
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 33,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 58,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 83,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 18,
+   "tree_count": null,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-14-2",
+  "name": "Demo Street 14-2",
+  "area_id": "demo-area-14",
+  "line": [
+   [
+    32.735,
+    -117.157
+   ],
+   [
+    32.735,
+    -117.147
+   ]
+  ],
+  "confidence": "medium",
+  "by_storm": {
+   "light": {
+    "score": 40,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 70,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 100,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 0,
+   "reports_total": 24,
+   "tree_count": 44,
+   "elevation_m": 108,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-14-3",
+  "name": "Demo Street 14-3",
+  "area_id": "demo-area-14",
+  "line": [
+   [
+    32.738,
+    -117.157
+   ],
+   [
+    32.738,
+    -117.147
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 32,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 56,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 80,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 2,
+   "reports_total": 9,
+   "tree_count": 13,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-15-1",
+  "name": "Demo Street 15-1",
+  "area_id": "demo-area-15",
+  "line": [
+   [
+    32.732,
+    -117.145
+   ],
+   [
+    32.732,
+    -117.135
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 12,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 21,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 30,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 3,
+   "reports_total": 28,
+   "tree_count": null,
+   "elevation_m": 117,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-15-2",
+  "name": "Demo Street 15-2",
+  "area_id": "demo-area-15",
+  "line": [
+   [
+    32.735,
+    -117.145
+   ],
+   [
+    32.735,
+    -117.135
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 1,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "moderate": {
+    "score": 1,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   },
+   "heavy": {
+    "score": 2,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: several flooding reports nearby in past storms"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 6,
+   "reports_total": 19,
+   "tree_count": 74,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-15-3",
+  "name": "Demo Street 15-3",
+  "area_id": "demo-area-15",
+  "line": [
+   [
+    32.738,
+    -117.145
+   ],
+   [
+    32.738,
+    -117.135
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 0,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it",
+     "Demo: many street trees that can drop leaves",
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 2,
+   "reports_total": 18,
+   "tree_count": null,
+   "elevation_m": 13,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-16-1",
+  "name": "Demo Street 16-1",
+  "area_id": "demo-area-16",
+  "line": [
+   [
+    32.732,
+    -117.133
+   ],
+   [
+    32.732,
+    -117.123
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 25,
+    "priority": "low",
+    "severity": "minor",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "moderate": {
+    "score": 44,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   },
+   "heavy": {
+    "score": 63,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: sits lower than the streets around it"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 5,
+   "reports_total": 14,
+   "tree_count": 25,
+   "elevation_m": 113,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-16-2",
+  "name": "Demo Street 16-2",
+  "area_id": "demo-area-16",
+  "line": [
+   [
+    32.735,
+    -117.133
+   ],
+   [
+    32.735,
+    -117.123
+   ]
+  ],
+  "confidence": "high",
+  "by_storm": {
+   "light": {
+    "score": 31,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "moderate": {
+    "score": 55,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   },
+   "heavy": {
+    "score": 79,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: few drains for the size of the area",
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: many street trees that can drop leaves"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 4,
+   "reports_total": 20,
+   "tree_count": null,
+   "elevation_m": null,
+   "debris_score": null,
+   "photo_url": null
+  }
+ },
+ {
+  "id": "demo-street-16-3",
+  "name": "Demo Street 16-3",
+  "area_id": "demo-area-16",
+  "line": [
+   [
+    32.738,
+    -117.133
+   ],
+   [
+    32.738,
+    -117.123
+   ]
+  ],
+  "confidence": "low",
+  "by_storm": {
+   "light": {
+    "score": 32,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "moderate": {
+    "score": 56,
+    "priority": "medium",
+    "severity": "moderate",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: few drains for the size of the area"
+    ]
+   },
+   "heavy": {
+    "score": 80,
+    "priority": "high",
+    "severity": "severe",
+    "reasons": [
+     "Demo: many street trees that can drop leaves",
+     "Demo: several flooding reports nearby in past storms",
+     "Demo: few drains for the size of the area"
+    ]
+   }
+  },
+  "facts": {
+   "reports_12mo": 6,
+   "reports_total": 6,
+   "tree_count": null,
+   "elevation_m": 114,
+   "debris_score": null,
+   "photo_url": null
+  }
+ }
+]

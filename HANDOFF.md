@@ -1,5 +1,7 @@
 # DrainWatch: two-track handoff
 
+Website tasks and the latest findings are in [HANDOFF-RISHI.md](HANDOFF-RISHI.md).
+
 Two sessions build DrainWatch at the same time. Track A builds the model and Track B builds the website. They share only the JSON files in `site-data/`, whose format is fixed below.
 
 ## The project
@@ -62,7 +64,7 @@ Track A writes these files and Track B reads them. They now hold real model outp
 | `by_storm` | yes | yes | yes | One entry per storm id: `{score, priority, severity, reasons}` |
 | `facts` | yes | yes | yes | `{reports_12mo, reports_total, tree_count, elevation_m, debris_score, photo_url}`. Any value may be `null`; hide the row when it is. |
 
-In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`; call it "risk" for areas and streets and "inspection priority" for drains. `severity` is an id from `meta.severity_levels`. `reasons` holds one to three plain sentences.
+In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`; call it "flood risk" everywhere. For drains it means flood risk at that spot, not how likely the drain is to be clogged. `severity` is an id from `meta.severity_levels`. `reasons` holds one to three plain sentences.
 
 **`results.json`**: accuracy rows, `{test, model, metric, value, ci_low, ci_high, n}`. The confidence limits may be `null`. The list is empty until the model has been tested.
 

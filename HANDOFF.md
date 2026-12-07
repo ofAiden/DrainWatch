@@ -63,6 +63,7 @@ Track A writes these files and Track B reads them. They now hold real model outp
 | `confidence` | yes | yes | yes | `"high"`, `"medium"` or `"low"` |
 | `by_storm` | yes | yes | yes | One entry per storm id: `{score, priority, severity, reasons}` |
 | `facts` | yes | yes | yes | `{reports_12mo, reports_total, tree_count, elevation_m, debris_score, photo_url}`. Any value may be `null`; hide the row when it is. |
+| `facts.times_cleaned` | | | yes | 0, 1 or 2: in how many of the City's inspection years July 2021 to June 2023 crews cleaned the drain out |
 
 In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`; call it "flood risk" everywhere. For drains it means flood risk at that spot, not how likely the drain is to be clogged. `severity` is an id from `meta.severity_levels`. `reasons` holds one to three plain sentences.
 

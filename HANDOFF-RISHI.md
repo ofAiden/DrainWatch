@@ -30,15 +30,19 @@ In the first paragraph, change "how deep the water could get, and why" to "and w
 
 ### 2. Say what the drain ranking means
 
-We compared the ranking with City cleaning records. **It can't tell which drains are clogged.** It shows which drains are in places likely to flood, which is still a reasonable place to start inspecting.
+We compared the ranking with City cleaning records. **It can't tell which drains are clogged.** It shows which drains are in places likely to flood, which is still a reasonable place to start inspecting. A drain's own cleaning history does better, so drains now carry `facts.times_cleaned`: in how many of the City's last two inspection years (July 2021 to June 2023) crews had to clean it out, 0, 1 or 2. Drains cleaned before also get that as their first reason.
 
 - `web/crews.html`: under the heading, add `<p>These drains are in the places most likely to flood. The ranking can't tell you which drains are clogged.</p>`
 - Change "inspection priority" and "priority" to "flood risk" wherever people can see it: `crews.html`, `crews.js`, `drain.js`, `route.html`, and the CSV header in `route.js`. Keep the JSON field name `priority`.
+- In `web/drain.js`, show `facts.times_cleaned` as "Cleaned out by City crews: N of 2 years (2021-23)". `facts` rows are hidden when null, and this one is 0, not null, for drains never cleaned.
+- On the crews page, add a second order, "Cleaned before first": sort by `facts.times_cleaned`, then by score. In our check it found drains that needed cleaning better than flood risk alone (0.57 against 0.52).
 
-### 3. Label depth as simulated
+### 3. Label depth as a heavy-storm estimate
 
-- `web/home.js`: change "How deep it could get:" to "Simulated depth:".
-- `web/drain.js`: change "Possible flooding:" to "Simulated depth:". The next part joins two sentences with a comma and adds an extra period, so use `${sev.label}. ${sev.description} Score ${r.score} of 100`.
+Severity no longer comes from our simulation. It is learned from the depths FEMA recorded in homes after the January 2024 flood, for census neighborhoods, and only for heavy storms. Read the labels and descriptions from `meta.severity_levels` as before.
+
+- `web/home.js`: change "How deep it could get:" to "Deep water in a heavy storm:".
+- `web/drain.js`: change "Possible flooding:" to "Deep water in a heavy storm:". The next part joins two sentences with a comma and adds an extra period, so use `${sev.label}. ${sev.description} Score ${r.score} of 100`.
 
 ### 4. Rename the confidence label
 
@@ -67,7 +71,7 @@ This applies to the site, the PDF and the video.
 | It predicts where flooding is likely to be reported | It predicts floods, or it warns people |
 | It ranked the flooded block higher 80% of the time, against 76% for counting past reports nearby | It is 80% accurate |
 | It ranks drains by flood risk where they are | It finds clogged drains |
-| Depth is simulated | It predicts how deep the water will get |
+| Severity is an estimate for the neighborhood, learned from one storm | It predicts how deep the water will get on your street |
 | The photo model was tested on culvert photos | The photo model works on San Diego drains |
 
 ## What we found
@@ -88,11 +92,16 @@ Reports since July 2025, in parts of the city the model had not trained on. The 
 | Check | DrainWatch | Compared with | Meaning |
 |---|---|---|---|
 | Roads the City lists as flooding in rain | 0.90 | 0.89, counting past reports nearby | Very good, but no better than simple counting |
+| Places the National Weather Service logged flooding, 2021 to 2026 | 0.67 | 0.65, counting past reports nearby | Fair; NWS places are only given to about 1 km |
 | Neighborhoods where homes flooded in January 2024 | 0.66 | 0.67, FEMA flood zones | Fair, about the same as FEMA's map |
-| Deeper water in homes, January 2024 (correlation) | 0.70 | 0.70, counting past reports nearby; 0.39, our depth simulation | In this one storm, our ratings tracked depth better than our simulation did |
-| Drains that needed cleaning, July 2022 to June 2023 | 0.52 | 0.56, whether it was cleaned the year before | Close to guessing |
+| Deeper water in homes, January 2024 (correlation) | 0.70 | 0.70, counting past reports nearby; 0.39, our old depth simulation | In this one storm, our ratings tracked depth better than our simulation did |
+| Severity: neighborhoods where 3 or more homes got 4 inches or more | 0.72 | 0.73, FEMA flood zones; 0.65, our old simulation | About as good as FEMA's map |
+| Severity: neighborhoods where 3 or more homes got a foot or more | 0.79 | 0.77, FEMA flood zones; 0.70, our old simulation | About as good as FEMA's map |
+| Drains that needed cleaning, July 2022 to June 2023 | 0.52 | 0.56, cleaned the year before; 0.57, cleaned before and then flood risk | Our ranking alone is close to guessing |
 
-For all but the correlation, 0.5 is guessing and 1 is perfect. For the correlation, 0 is no link. The road list has no dates. The FEMA checks cover one storm and only people who applied for aid.
+For all but the correlation, 0.5 is guessing and 1 is perfect. For the correlation, 0 is no link. The road list has no dates. The FEMA checks cover one storm and only people who applied for aid. The severity model learned from some neighborhoods in that storm and was tested on others, so it has never been tested on a different storm.
+
+Severe or moderate now covers 35 of 2,439 areas, mostly Southeastern San Diego, Encanto, Barrio Logan, Mission Valley, Mission Beach and Otay Mesa-Nestor. These are places where homes flooded in January 2024.
 
 ### What helped the model, and what didn't
 
@@ -109,11 +118,11 @@ Leave `debris_score` empty for San Diego. Trained on one photo set and tested on
 
 | Source | What it has | Status |
 |---|---|---|
-| [FEMA aid applications](https://www.fema.gov/openfema-data-page/individuals-and-households-program-valid-registrations-v2), January 2024 | Inches of water in homes, by census block group. 1,354 homes in our area had water recorded. | Used as a check |
-| [City drain inspections](https://webmaps.sandiego.gov/arcgis/rest/services/Hosted/Storm_Drain_Structure_FY23/FeatureServer) | 55,469 inspections, July 2021 to June 2023: which drains were cleaned and, for some, how much debris came out | Used as a check |
+| [FEMA aid applications](https://www.fema.gov/openfema-data-page/individuals-and-households-program-valid-registrations-v2), January 2024 | Inches of water in homes, by census block group. 1,354 homes in our area had water recorded. | Used to learn severity, and as a check |
+| [City drain inspections](https://webmaps.sandiego.gov/arcgis/rest/services/Hosted/Storm_Drain_Structure_FY23/FeatureServer) | 55,469 inspections, July 2021 to June 2023: which drains were cleaned and, for some, how much debris came out | Shown on drains, and used as a check |
 | [City list of flooding roads](https://webmaps.sandiego.gov/arcgis/rest/services/Hosted/sdclimate_historical_road_flooding/FeatureServer) | 56 road segments that flood in rain and 8 that flood at high tide | Used as a check |
 | FEMA flood insurance claims (`NfipClaims` version 3) | 213 San Diego County claims from 2024, some with depths | Not used yet |
-| [National Weather Service storm reports](https://mesonet.agron.iastate.edu/lsr/) | 247 flood reports in and near the city since 2018, some with depths | Not used yet |
+| [National Weather Service storm reports](https://mesonet.agron.iastate.edu/lsr/) | 388 flood reports in San Diego County since 2018, 233 in and near the city | Used as a check |
 | [County stream and rain gauges](https://sandiego.onerain.com/) | Water levels in creeks and rivers, not streets | Not used |
 | Street flood-depth sensors | | None found |
 
@@ -121,7 +130,7 @@ To reproduce the numbers: `ml/download.py` gets the data, `ml/sandiego.py` runs 
 
 ## What the model side does next
 
-1. Replace the depth simulation with something checked against FEMA's depths.
+1. Test severity on a second storm, using FEMA flood insurance claims.
 2. Ask the City for newer cleaning records and flood-response records.
 
 Both would arrive through `site-data/`, so the site should need no changes.

@@ -19,6 +19,9 @@ GET_IT_DONE = "https://seshat.datasd.org/get_it_done_reports/get_it_done_request
 SD_STORMWATER = "https://webmaps.sandiego.gov/arcgis/rest/services/StormWater/SWD_Public/MapServer/{}/query"
 SD_STREETS = "https://seshat.datasd.org/gis_streets_repair_segs/sd_paving_segs_datasd.geojson"
 FEMA_ZONES = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query"
+SD_HOSTED = "https://webmaps.sandiego.gov/arcgis/rest/services/Hosted/{}/FeatureServer/0/query"
+BLOCK_GROUPS = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/11/query"
+FEMA_HOMES = "https://www.fema.gov/api/open/v2/IndividualsAndHouseholdsProgramValidRegistrations"
 SD_BOX = "-117.3,32.5,-116.9,33.12"
 BLOCK = 0.00125  # degrees; about 125 m
 
@@ -148,6 +151,52 @@ def sd_streets():
                           "geometry": json.dumps(f["geometry"])} for f in features])
 
 
+def map_layer(url, where="1=1", geometry=False):
+    """Every record in a public map layer."""
+    out = []
+    while True:
+        page = get(url, where=where, outFields="*", outSR=4326, returnGeometry=str(geometry).lower(), resultOffset=len(out),
+                   resultRecordCount=500, f="geojson").json()
+        if "features" not in page:
+            raise RuntimeError(page)
+        if not page["features"]:
+            return pd.DataFrame([{**f["properties"], "geometry": json.dumps(f.get("geometry"))} for f in out])
+        out += page["features"]
+
+
+def sd_inspections():
+    """The City's drain inspections from July 2021 to June 2023: which drains were cleaned. The layer is named FY23 but holds both years."""
+    d = snake(map_layer(SD_HOSTED.format("Storm_Drain_Structure_FY23")))
+    places = []
+    while True:  # many inspections have no position, so take it from the drain itself
+        page = get(SD_STORMWATER.format(2), where="1=1", outFields="IAMFLOC,LATITUDE,LONGITUDE", returnGeometry="false", orderByFields="OBJECTID",
+                   resultOffset=len(places), resultRecordCount=2000, f="json").json()["features"]
+        if not page:
+            break
+        places += [f["attributes"] for f in page]
+    places = snake(pd.DataFrame(places)).dropna().drop_duplicates("iamfloc").set_index("iamfloc")
+    return d.assign(lat=d.y_coord.fillna(d.iamfloc.map(places.latitude)), lon=d.x_coord.fillna(d.iamfloc.map(places.longitude)))
+
+
+def sd_flood_roads():
+    return snake(map_layer(SD_HOSTED.format("sdclimate_historical_road_flooding"), geometry=True))
+
+
+def sd_block_groups():
+    return snake(map_layer(BLOCK_GROUPS, "STATE='06' AND COUNTY='073'", geometry=True))
+
+
+def fema_homes():
+    """Water depth in homes, in inches, from applications for aid after the January 2024 flood. Keeps no personal details."""
+    out = []
+    while True:
+        page = get(FEMA_HOMES, **{"$filter": "disasterNumber eq 4758", "$select": "censusGeoid,waterLevel,floodDamage,inspnReturned", "$top": 1000,
+                                  "$skip": len(out)}).json()["IndividualsAndHouseholdsProgramValidRegistrations"]
+        out += page
+        if len(page) < 1000:
+            return pd.DataFrame(out).rename(columns={"censusGeoid": "geoid", "waterLevel": "water_in", "floodDamage": "flooded", "inspnReturned": "inspected"})
+
+
 def sd_report_counts():
     """How many reports about anything except water each block files per year: a measure of reporting habits."""
     parts = []
@@ -176,7 +225,8 @@ def sd_reports():
 def main():
     RAW.mkdir(exist_ok=True)
     failed = []
-    for job in (floodnet_flagged, floodnet_days, floodnet_sensors, nyc_basins, sd_drains, sd_pipes, sd_flood_zones, sd_streets, sd_reports,
+    for job in (floodnet_flagged, floodnet_days, floodnet_sensors, nyc_basins, sd_drains, sd_pipes, sd_flood_zones, sd_streets, sd_inspections, sd_flood_roads,
+                sd_block_groups, fema_homes, sd_reports,
                 sd_report_counts, nyc_311):
         path = RAW / f"{job.__name__}.csv"
         if path.exists():

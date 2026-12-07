@@ -25,9 +25,9 @@ SEVERITY = [
 CAVEATS = [
     "Ratings predict where flooding is likely to be reported, not measured flooding. We correct for blocks that report more of everything, but not perfectly.",
     "The model is often wrong about a single block. A low rating does not mean a street is safe.",
-    "Severity comes from a simplified simulation of water collecting in low ground. San Diego has no public measurements of street flood depth to check it against.",
+    "Severity comes from a simplified simulation. It only weakly matched the water depths FEMA recorded in homes after the January 2024 flood, and we found no public measurements of street flood depth.",
     "Confidence reflects how many past reports a place has, not how often its rating has proved right.",
-    "Drain rankings have not been checked against City inspection records. Drains on the same block share a score.",
+    "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing. Drains on the same block share a score.",
     "Storm choices assume the same rain across the whole city. Real storms are uneven.",
     "DrainWatch is not a flood warning. Check weather.gov for warnings.",
 ]
@@ -177,6 +177,7 @@ def main():
 
     results = [r for r in json.loads((RAW / "sd_results.json").read_text())
                if r["test"].endswith("all storms") or r["model"] in ("DrainWatch", "Counting past flood reports nearby")]
+    results += [r for r in json.loads((RAW / "sd_checks.json").read_text()) if r["model"] != "Reporting habits alone"]
     meta = {"status": "model", "generated": f"{pd.Timestamp.today():%Y-%m-%d}", "city": "San Diego", "center": [32.76, -117.13],
             "storms": [{"id": s, "label": LABELS[s], "rain_mm_24h": mm} for s, mm in STORM_MM.items()],
             "severity_levels": SEVERITY, "caveats": CAVEATS}

@@ -16,7 +16,7 @@ DW.load().then(D => {
     const r = d.by_storm[s.id], sev = DW.severity(D.meta, r.severity);
     box.append(el("section", {class: "panel", style: "margin-bottom:10px" + (s.id === sid ? ";border:2px solid #0b57d0" : "")},
       el("h3", {style: "margin-top:0"}, s.label, " ", DW.badge(r.priority, "Flood risk: ")),
-      el("p", {}, `Simulated depth: ${sev.label}. ${sev.description} Score ${r.score} of 100 (a ranking, not a chance of flooding).`),
+      el("p", {}, `Deep water in a heavy storm: ${sev.label}. ${sev.description} Score ${r.score} of 100 (a ranking, not a chance of flooding).`),
       el("p", {style: "margin-bottom:0"}, "Why:"), el("ul", {}, r.reasons.map(t => el("li", {}, t)))));
   }
   box.append(el("h2", {}, "Facts"), DW.factsTable(d.facts));

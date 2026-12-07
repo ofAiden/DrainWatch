@@ -39,8 +39,20 @@ const DW = (() => {
       el("header", {class:"site"}, el("a", {class:"brand", href:"index.html"}, "DrainWatch"), nav, el("span", {id:"demo-slot"})),
       el("div", {class:"notice", role:"note"}, "DrainWatch shows estimated flood risk for planning. It does not issue flood warnings. For warnings, check ",
         el("a", {href:"https://www.weather.gov/sgx/"}, "the National Weather Service (weather.gov)"), "."));
+    const box = el("div", {class:"alerts", role:"status"});
+    document.querySelector(".notice").after(box);
+    floodAlerts(32.76, -117.13).then(list => box.append(...list.map(alertNote))).catch(() => {});
     document.body.append(el("footer", {}, "DrainWatch · estimated risk only, not a warning service · ", el("a", {href:"https://www.weather.gov/"}, "weather.gov")));
   }
+
+  // Official flood alerts from the National Weather Service. They are the Weather Service's warnings, not ours.
+  async function floodAlerts(lat, lon) {
+    const r = await fetch(`https://api.weather.gov/alerts/active?point=${lat.toFixed(2)},${lon.toFixed(2)}`);
+    if (!r.ok) throw new Error("alerts");
+    return ((await r.json()).features || []).map(f => f.properties || {}).filter(p => /flood/i.test(p.event || ""));
+  }
+  const alertNote = p => el("p", {class:"alert"},
+    el("a", {href:"https://www.weather.gov/sgx/"}, `National Weather Service: ${p.event}. ${p.headline || ""}`));
 
   const badge = (level, prefix = "") => el("span", {class:"badge " + level}, `${ICON[level] || ""} ${prefix}${WORD[level] || level}`);
   const PAST = {high:"many", medium:"some", low:"few"};
@@ -55,9 +67,13 @@ const DW = (() => {
     return el("div", {}, el("label", {for:"storm"}, "Storm"), sel);
   }
 
-  function makeMap(id, meta) {
-    const map = L.map(id).setView(meta.center, 13);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap contributors"}).addTo(map);
+  function makeMap(id, meta, opts = {}) {
+    const map = L.map(id, opts).setView(meta.center, 13);
+    // Light, low-contrast basemap so the risk colors stand out.
+    const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+    L.tileLayer(esri + "World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, maxNativeZoom:16,
+      attribution:"Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors"}).addTo(map);
+    L.tileLayer(esri + "World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, maxNativeZoom:16, pane:"shadowPane"}).addTo(map);
     return map;
   }
 
@@ -66,15 +82,15 @@ const DW = (() => {
   }
 
   function factsTable(facts) {
-    const rows = [["reports_12mo","Flooding reports, past 12 months"],["reports_total","Flooding reports, all years"],
+    const rows = [["times_cleaned","Cleaned out by City crews"],["reports_12mo","Flooding reports, past 12 months"],["reports_total","Flooding reports, all years"],
       ["tree_count","Street trees nearby"],["elevation_m","Elevation (m)"],["debris_score","Photo debris score"]];
     const shown = rows.filter(([k]) => facts && facts[k] != null);
     if (!shown.length) return el("p", {class:"muted"}, "No facts recorded.");
-    return el("table", {}, el("tbody", {}, shown.map(([k, label]) => el("tr", {}, el("th", {scope:"row"}, label), el("td", {}, facts[k])))));
+    return el("table", {}, el("tbody", {}, shown.map(([k, label]) => el("tr", {}, el("th", {scope:"row"}, label), el("td", {}, k === "times_cleaned" ? `${facts[k]} of 2 years (2021-23)` : facts[k])))));
   }
 
   function qs(name) { return new URLSearchParams(location.search).get(name); }
   function failed(err) { document.getElementById("main").append(el("p", {class:"panel"}, "Sorry, the data could not be loaded. " + err.message)); }
 
-  return {el, load, chrome, badge, conf, severity, stormSelect, makeMap, legend, factsTable, qs, failed, COLOR, WORD, ICON};
+  return {el, load, chrome, floodAlerts, alertNote, badge, conf, severity, stormSelect, makeMap, legend, factsTable, qs, failed, COLOR, WORD, ICON};
 })();

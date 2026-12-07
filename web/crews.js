@@ -10,11 +10,13 @@ DW.load().then(D => {
   document.getElementById("legend").append(DW.legend("Flood risk: "));
   const map = DW.makeMap("map", D.meta), layer = L.layerGroup().addTo(map);
   areaSel.addEventListener("change", () => { top = false; draw(true); });
+  const orderSel = document.getElementById("order");
+  orderSel.addEventListener("change", () => draw(true));
   const btn = document.getElementById("top20");
   btn.addEventListener("click", () => { top = !top; draw(true); });
 
   function draw(fit) {
-    const all = rankDrains(D, storm, areaSel.value), shown = top ? all.slice(0, 20) : all;
+    const all = rankDrains(D, storm, areaSel.value, orderSel.value), shown = top ? all.slice(0, 20) : all;
     btn.textContent = top ? "Show all drains" : "Top 20 to inspect";
     btn.setAttribute("aria-pressed", String(top));
     document.getElementById("listhead").textContent = `${top ? "Top 20" : "Ranked"} drains (${shown.length})`;

@@ -1,0 +1,29 @@
+{
+ "status": "demo",
+ "generated": "2026-12-06",
+ "city": "San Diego",
+ "center": [
+  32.72,
+  -117.146
+ ],
+ "storms": [
+  {
+   "id": "light",
+   "label": "Light rain",
+   "rain_mm_24h": 5
+  },
+  {
+   "id": "moderate",
+   "label": "Moderate storm",
+   "rain_mm_24h": 20
+  },
+  {
+   "id": "heavy",
+   "label": "Heavy storm",
+   "rain_mm_24h": 50
+  }
+ ],
+ "caveats": [
+  "This is made-up demo data. It says nothing about real drains or streets."
+ ]
+}

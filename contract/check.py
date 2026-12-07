@@ -1,0 +1,68 @@
+"""Check that site-data/ matches the format in HANDOFF.md. Run: python3 contract/check.py"""
+import json
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parent.parent / "site-data"
+LEVELS = {"high", "medium", "low"}
+FACTS = {"reports_12mo", "reports_total", "tree_count", "elevation_m", "debris_score", "photo_url"}
+RESULT = {"test", "model", "metric", "value", "ci_low", "ci_high", "n"}
+
+
+def load(name):
+    return json.loads((DATA / name).read_text())
+
+
+def need(ok, message):
+    if not ok:
+        raise SystemExit(f"site-data check failed: {message}")
+
+
+def in_san_diego(lat, lon):
+    return 32.4 < lat < 33.3 and -117.5 < lon < -116.8
+
+
+def check_item(item, storm_ids):
+    where = item["id"]
+    need(item["name"], f"{where}: empty name")
+    need(item["confidence"] in LEVELS, f"{where}: confidence")
+    need(FACTS <= item["facts"].keys(), f"{where}: missing facts {FACTS - item['facts'].keys()}")
+    need(item["by_storm"].keys() == storm_ids, f"{where}: by_storm must have exactly {storm_ids}")
+    for storm in item["by_storm"].values():
+        need(0 <= storm["score"] <= 100, f"{where}: score outside 0-100")
+        need(storm["priority"] in LEVELS, f"{where}: priority")
+        need(1 <= len(storm["reasons"]) <= 3 and all(storm["reasons"]), f"{where}: needs 1-3 reasons")
+
+
+def main():
+    meta, areas, drains, results = map(load, ("meta.json", "areas.json", "drains.json", "results.json"))
+
+    need(meta["status"] in {"demo", "model"}, "meta.status")
+    need(meta.keys() >= {"generated", "city", "center", "caveats"}, "meta is missing a field")
+    storm_ids = {s["id"] for s in meta["storms"]}
+    need(storm_ids and all(s["label"] and s["rain_mm_24h"] >= 0 for s in meta["storms"]), "meta.storms")
+
+    for name, items in (("areas", areas), ("drains", drains)):
+        need(items, f"{name} is empty")
+        need(len({i["id"] for i in items}) == len(items), f"{name}: duplicate ids")
+        for item in items:
+            check_item(item, storm_ids)
+
+    for a in areas:
+        west, south, east, north = a["bbox"]
+        need(west < east and south < north, f"{a['id']}: bbox order")
+        need(in_san_diego(south, west) and in_san_diego(north, east), f"{a['id']}: outside San Diego")
+
+    area_ids = {a["id"] for a in areas}
+    need(len(drains) <= 2000, "more than 2,000 drains")
+    for d in drains:
+        need(d["area_id"] in area_ids, f"{d['id']}: unknown area_id")
+        need(in_san_diego(d["lat"], d["lon"]), f"{d['id']}: outside San Diego")
+
+    for row in results:
+        need(RESULT <= row.keys(), f"results row is missing {RESULT - row.keys()}")
+
+    print(f"site-data ok: {meta['status']}, {len(areas)} areas, {len(drains)} drains, {len(results)} results")
+
+
+if __name__ == "__main__":
+    main()

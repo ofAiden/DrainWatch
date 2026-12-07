@@ -162,7 +162,7 @@ def main():
 
     # streets and drains, the riskiest blocks first
     overall = (rates / rates.mean()).mean(axis=1)
-    streets = streets[streets.block.isin(now.index) & (streets.street != "")]
+    streets = streets[streets.block.isin(now.index) & ~streets.street.isin(["", "Alley"])]
     streets = streets.assign(order=overall.reindex(streets.block).values).nlargest(MAX_STREETS, "order")
     out_streets = [{"id": t.id, "name": f"{t.street} ({t.start} to {t.to})" if t.start and t.to else t.street, "neighborhood": t.neighborhood,
                     "area_id": area_id(t.block), "line": [[round(y, 5), round(x, 5)] for x, y in t.line.simplify(0.00003).coords],
@@ -175,7 +175,8 @@ def main():
                    "lat": round(d.lat, 6), "lon": round(d.lon, 6),
                    **entry(now.loc[d.block], score.loc[d.block], rates.loc[d.block], added, d.pond_in)} for d in inlets.itertuples()]
 
-    results = json.loads((RAW / "sd_results.json").read_text())
+    results = [r for r in json.loads((RAW / "sd_results.json").read_text())
+               if r["test"].endswith("all storms") or r["model"] in ("DrainWatch", "Counting past flood reports nearby")]
     meta = {"status": "model", "generated": f"{pd.Timestamp.today():%Y-%m-%d}", "city": "San Diego", "center": [32.76, -117.13],
             "storms": [{"id": s, "label": LABELS[s], "rain_mm_24h": mm} for s, mm in STORM_MM.items()],
             "severity_levels": SEVERITY, "caveats": CAVEATS}

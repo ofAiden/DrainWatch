@@ -16,7 +16,7 @@ git merge -q --ff-only origin/main
 
 # download.py skips files it has, so set the old ones aside, and put them back if anything fails.
 # Get It Done files from before last year no longer change, so they stay.
-FRESH=(sd_reports.csv sd_report_counts.csv nws_reports.csv)
+FRESH=(sd_reports.csv sd_report_counts.csv)
 for name in "closed_$(date +%Y)" "closed_$(($(date +%Y) - 1))" open; do FRESH+=("get_it_done/${name}_water.csv" "get_it_done/${name}_other.csv"); done
 OLD=ml/raw/previous
 mkdir -p $OLD/get_it_done

@@ -1,0 +1,152 @@
+diff --git a/web/app.js b/web/app.js
+index b352d6e..15d9fc9 100644
+--- a/web/app.js
++++ b/web/app.js
+@@ -92,5 +92,5 @@ const DW = (() => {
+   function qs(name) { return new URLSearchParams(location.search).get(name); }
+   function failed(err) { document.getElementById("main").append(el("p", {class:"panel"}, "Sorry, the data could not be loaded. " + err.message)); }
+ 
+-  return {el, load, chrome, floodAlerts, alertNote, badge, conf, severity, stormSelect, makeMap, legend, factsTable, qs, failed, COLOR, WORD, ICON};
++  return {el, load, getJSON, chrome, floodAlerts, alertNote, badge, conf, severity, stormSelect, makeMap, legend, factsTable, qs, failed, COLOR, WORD, ICON};
+ })();
+diff --git a/web/home.js b/web/home.js
+index a30d1b3..b5178af 100644
+--- a/web/home.js
++++ b/web/home.js
+@@ -25,8 +25,8 @@ DW.load().then(D => {
+ 
+   document.getElementById("legend").append(DW.legend(""));
+   const list = document.getElementById("names");
+-  const index = [...streets.map(s => ({kind: "street", item: s})), ...areas.map(a => ({kind: "area", item: a}))];
+-  [...new Set(index.map(x => x.item.name))].forEach(n => list.append(el("option", {value: n})));
++  const areaIndex = areas.map(a => ({kind: "area", item: a}));
++  [...new Set([...streets, ...areas].map(x => x.name))].forEach(n => list.append(el("option", {value: n})));
+ 
+   // Phone layout: the panel is a bottom sheet that opens and closes from its grabber.
+   const phone = matchMedia("(max-width:700px)");
+@@ -65,47 +65,77 @@ DW.load().then(D => {
+       el("p", {class: "big"}, "Deep water in a heavy storm: ", el("strong", {}, sev.label), el("br"), el("span", {class: "muted"}, sev.description)),
+       el("h3", {}, "Why"), el("ul", {}, r.reasons.map(t => el("li", {}, t))),
+       el("p", {class: "muted"}, `Ranking score ${r.score} of 100. This compares places with each other; it is not a chance of flooding.`));
+-    if (sel.kind === "area") answer.append(el("p", {class: "muted"}, "Streets not drawn on the map are not proven safe. They share their area's risk."));
++    if (sel.kind === "area") answer.append(el("p", {class: "muted"}, "Streets not drawn on the map have their own ratings. Search for yours."));
+     expand(true); answer.focus({preventScroll: true});
+     const pad = phone.matches ? {paddingBottomRight: [0, sheet.offsetHeight]} : {paddingTopLeft: [sheet.offsetWidth + 20, 0]};
+     if (sel.kind === "area") { const [w, s, e, n] = it.bbox; map.fitBounds([[s, w], [n, e]], pad); }
+     else map.fitBounds(it.line, {maxZoom: 16, ...pad});
+   }
+ 
+-  function search() {
+-    const raw = document.getElementById("q").value.trim(), q = raw.toLowerCase();
+-    if (!q) return;
+-    const exact = index.filter(x => x.item.name.toLowerCase() === q);
+-    const hits = exact.length ? exact : index.filter(x => x.item.name.toLowerCase().includes(q));
++  // Every named street, loaded once, the first time someone needs it. Falls back to the streets on the map.
++  let loading;
++  const everyStreet = () => loading ||= DW.getJSON("../site-data/lookup.json").then(d => d.streets.map(([name, hood, lat, lon, block, low, high]) => {
++    const [area_id, conf, sev, scores, reasons] = d.blocks[block];
++    const level = n => n >= d.levels.high ? "high" : n >= d.levels.medium ? "medium" : "low";
++    return {kind: "street", low, high, item: {name, neighborhood: d.neighborhoods[hood], area_id, confidence: d.confidences[conf],
++      line: [[lat, lon], [lat, lon]],
++      by_storm: Object.fromEntries(d.storms.map((s, i) => [s, {score: scores[i], priority: level(scores[i]),
++        severity: s === "heavy" ? d.severities[sev] : "minor", reasons: reasons[i].map(r => d.reasons[r])}]))}};
++  })).catch(() => { loading = null; return streets.map(s => ({kind: "street", item: s})); });
++  document.getElementById("q").addEventListener("focus", everyStreet, {once: true});
++
++  // "1234 University Avenue, San Diego, CA" becomes the house number 1234 and the street "university ave".
++  const SHORT = {street: "st", avenue: "ave", av: "ave", boulevard: "blvd", bl: "blvd", drive: "dr", road: "rd", court: "ct", place: "pl", lane: "ln",
++    wy: "way", parkway: "pkwy", circle: "cir", terrace: "ter", highway: "hwy", mount: "mt", north: "n", south: "s", east: "e", west: "w"};
++  const plain = t => t.toLowerCase().replace(/\./g, "").split(/\s+/).map(w => SHORT[w] || w).join(" ");
++  function address(raw) {
++    const street = raw.replace(/,.*$|\s+(#|apt\b|unit\b|san diego,? ca).*$/i, "").trim();
++    const m = /^(\d+)\s+(.+)$/.exec(street);
++    return m ? [Number(m[1]), plain(m[2])] : [null, plain(street)];
++  }
++
++  async function search() {
++    const raw = document.getElementById("q").value.trim();
++    if (!raw) return;
++    const [number, q] = address(raw);
++    const all = [...await everyStreet(), ...areaIndex];
++    for (const x of all) x.key ||= " " + plain(x.item.name);
++    // the exact name, then the street itself, then its cross streets
++    let hits = all.filter(x => (x.kind === "area" || raw.includes("(")) && x.key === " " + plain(raw));
++    if (!hits.length) hits = all.filter(x => x.key.split(" (")[0].includes(" " + q));
++    if (!hits.length) hits = all.filter(x => x.key.includes(q));
++    const home = number ? hits.filter(x => x.low <= number && number <= x.high) : [];
++    if (home.length) hits = home;
+     if (hits.length === 1) return show(hits[0]);
+     expand(true);
+     if (!hits.length) return answer.replaceChildren(el("p", {}, `Nothing named "${raw}" was found. Try another spelling, use your location, or tap the map.`));
+     // Several blocks or areas match: let the person choose theirs.
+     const MAX = 50, where = x => x.kind === "street"
+-      ? `Street block in ${x.item.neighborhood || areaById[x.item.area_id]?.neighborhood || areaById[x.item.area_id]?.name || "San Diego"}`
++      ? `${x.high ? `House numbers ${x.low} to ${x.high}` : "Street block"} in ${x.item.neighborhood || areaById[x.item.area_id]?.neighborhood || areaById[x.item.area_id]?.name || "San Diego"}`
+       : `Area in ${x.item.neighborhood || "San Diego"}`;
+-    hits.sort((a, b) => a.kind.localeCompare(b.kind) * -1 || a.item.name.localeCompare(b.item.name, undefined, {numeric: true}));
++    hits.sort((a, b) => a.kind.localeCompare(b.kind) * -1 || (a.low || 0) - (b.low || 0) || a.item.name.localeCompare(b.item.name, undefined, {numeric: true}));
+     answer.replaceChildren(
+       el("h2", {}, `${hits.length} places match "${raw}"`),
+       el("p", {class: "muted"}, "Choose yours:"),
+       el("ul", {class: "choices"}, hits.slice(0, MAX).map(x => el("li", {},
+         el("button", {type: "button", onclick: () => show(x)}, x.item.name), el("br"),
+         el("span", {class: "muted"}, where(x))))),
+-      hits.length > MAX ? el("p", {class: "muted"}, `Showing the first ${MAX}. Type more of the name to narrow it down.`) : null);
++      hits.length > MAX ? el("p", {class: "muted"}, `Showing the first ${MAX}. Type more of the name to narrow it down.`) : "");
+     answer.focus({preventScroll: true});
+   }
+   document.getElementById("go").addEventListener("click", search);
+   document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") search(); });
+   document.getElementById("q").addEventListener("change", search);
+ 
+-  function locate(lat, lon) {
++  async function locate(lat, lon) {
+     const c = Math.cos(lat * Math.PI / 180);
+     const d2 = p => (p[0] - lat) ** 2 + ((p[1] - lon) * c) ** 2;
+     let best = null, bd = Infinity;
+-    for (const st of streets) for (const p of st.line) { const d = d2(p); if (d < bd) { bd = d; best = st; } }
+-    if (best && Math.sqrt(bd) * 111000 < 150) return show({kind: "street", item: best}, "Nearest listed street to this spot:");
++    for (const x of [...await everyStreet(), ...streets.map(s => ({kind: "street", item: s}))])
++      for (const p of x.item.line) { const d = d2(p); if (d < bd) { bd = d; best = x; } }
++    if (best && Math.sqrt(bd) * 111000 < 150) return show(best, "Nearest street to this spot:");
+     const area = areas.find(a => lon >= a.bbox[0] && lon <= a.bbox[2] && lat >= a.bbox[1] && lat <= a.bbox[3]);
+-    if (area) return show({kind: "area", item: area}, "No higher-risk street is listed right here, so this is the area's risk:");
++    if (area) return show({kind: "area", item: area}, "No street is close to this spot, so this is the area's risk:");
+     expand(true);
+     answer.replaceChildren(el("p", {}, "This spot is outside the areas Floodless covers."));
+   }
+@@ -158,7 +188,7 @@ DW.load().then(D => {
+         map.setView([lat, lon], 15);
+       } else {
+         if (storm !== s.id) setStorm(s.id, true);
+-        locate(lat, lon);
++        await locate(lat, lon);
+         answer.prepend(el("p", {class: "big"}, `Right now: ${said}, closest to a `, el("strong", {}, s.label.toLowerCase()), ".", credit()));
+       }
+       (await alerts).reverse().forEach(a => answer.prepend(DW.alertNote(a)));
+diff --git a/web/how.html b/web/how.html
+index e5b9670..c35b10d 100644
+--- a/web/how.html
++++ b/web/how.html
+@@ -18,18 +18,18 @@
+ <h2>Data sources</h2>
+ <ul>
+  <li>Get It Done reports of flooded streets and blocked drains. The model learns from the flood reports, so it predicts where flooding is likely to be <strong>reported</strong>.</li>
+- <li>Radar-measured rain, from the Iowa Environmental Mesonet</li>
++ <li>Rain for each square kilometer from NOAA, and radar rain from the Iowa Environmental Mesonet</li>
+  <li>Ground elevation, paving and tree cover</li>
+  <li>City storm drains and storm pipes</li>
+  <li>FEMA flood zones</li>
+ </ul>
+ <h2>What it can and cannot tell you</h2>
+ <ul id="caveats">
+- <li>A street that is not shown is not proven safe. We show the risk of its area instead.</li>
++ <li>The map draws only the streets most at risk. Search to see the rating of any other named street. A low rating doesn't prove a street is safe.</li>
+  <li>It does not predict any particular storm, and it is not a flood warning.</li>
+ </ul>
+ <h2>How accurate is it?</h2>
+-<p>We tested Floodless on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 80% of the time. Counting past flood reports nearby got 76%, and guessing gets 50%.</p><div id="results"></div>
++<p>We tested Floodless on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 78% of the time. Counting past flood reports nearby got 74%, and guessing gets 50%.</p><div id="results"></div>
+ </main>
+ <script src="how.js"></script>
+ </body>

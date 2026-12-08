@@ -30,7 +30,7 @@ Rules for both tracks:
 
 1. Never edit a file the other track owns. If you need a change there, ask the user to relay it.
 2. Push small commits straight to `main`: `git pull --rebase origin main && git push origin main`. A rebase conflict means someone broke rule 1, so stop and tell the user. Never force-push.
-3. Keep Python packages in your own clone: `python3 -m venv --system-site-packages .venv`. scikit-learn, pandas and PyTorch are already installed system-wide.
+3. Keep Python packages in your own clone: `python3 -m venv --system-site-packages .venv`. scikit-learn, pandas and PyTorch are already installed system-wide. Track A's clone also needs `zstandard`, to read NOAA's rain files.
 4. Keep raw downloads in `ml/raw/` or `vision/raw/`. Both are gitignored.
 5. Commit messages follow Conventional Commits 1.0.0, with no attribution trailers. Use the scope `ml`, `data`, `web` or `vision`.
 
@@ -49,13 +49,13 @@ Track A writes these files and Track B reads them. They now hold real model outp
 | `storms` | List of `{id, label, rain_mm_24h}`, the choices in the storm selector. Read this list; do not hard-code it. |
 | `caveats` | List of sentences to show on the How it works page |
 
-**`areas.json`** (map squares), **`streets.json`** (at most 3,000 street segments) and **`drains.json`** (at most 2,000 drains): lists of objects. `streets.json` holds only the streets most at risk, so a street that is missing from it is not proven safe. Show the risk of the area it is in instead.
+**`areas.json`** (map squares), **`streets.json`** (at most 3,000 street segments) and **`drains.json`** (at most 2,000 drains): lists of objects. `streets.json` holds only the streets most at risk, so a street that is missing from it is not proven safe. Look it up in `lookup.json`, or show the risk of the area it is in.
 
 | Field | Areas | Streets | Drains | Meaning |
 |---|---|---|---|---|
 | `id` | yes | yes | yes | Unique string |
 | `name` | yes | yes | yes | Text to display |
-| `neighborhood` | yes | yes | | Neighborhood name. Use it for menus: there are about 2,400 areas. A drain's neighborhood is its area's. |
+| `neighborhood` | yes | yes | | Neighborhood name. Use it for menus: there are about 2,700 areas. A drain's neighborhood is its area's. |
 | `bbox` | yes | | | `[west, south, east, north]` |
 | `area_id` | | yes | yes | The area it belongs to |
 | `line` | | yes | | Path as `[[lat, lon], ...]` |
@@ -66,6 +66,15 @@ Track A writes these files and Track B reads them. They now hold real model outp
 | `facts.times_cleaned` | | | yes | 0, 1 or 2: in how many of the City's inspection years July 2021 to June 2023 crews cleaned the drain out |
 
 In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`; call it "flood risk" everywhere. For drains it means flood risk at that spot, not how likely the drain is to be clogged. `severity` is an id from `meta.severity_levels`. `reasons` holds one to three plain sentences.
+
+**`lookup.json`**: a rating for every named street, about 30,000 blocks, for search. To keep it small, repeated text is stored once and referred to by its position in a list.
+
+| Field | Meaning |
+|---|---|
+| `storms`, `confidences`, `severities`, `neighborhoods`, `reasons` | Lists of the values the other fields point into |
+| `levels` | The lowest score for `high` and for `medium` priority |
+| `blocks` | `[area_id, confidence, severity, scores, reasons]`. `scores` and `reasons` have one entry per storm. `severity` is for a heavy storm; for other storms it is `minor`. |
+| `streets` | `[name, neighborhood, lat, lon, block, low, high]`. `low` and `high` are the house numbers, both 0 if unknown. |
 
 **`results.json`**: accuracy rows, `{test, model, metric, value, ci_low, ci_high, n}`. The confidence limits may be `null`. The list is empty until the model has been tested.
 

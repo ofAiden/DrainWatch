@@ -207,29 +207,39 @@ def nws_reports():
     return d[(d.county.str.upper() == "SAN DIEGO") & d.typetext.isin(["FLOOD", "FLASH FLOOD"])][["valid", "typetext", "city", "source", "lat", "lon", "remark"]]
 
 
+FLOOD_TEXT = r"(?i)\b(?:flood(?:s|ed|ing)?\b(?! ?(?:light|zone|channel|control))|standing water|ponding|under ?water)"
+TEXT_SERVICES = ["Stormwater", "Pavement Maintenance", "Pothole", "Street Sweeping"]  # read by hand: elsewhere, "flooding" is mostly sprinklers and leaks
+
+
+def get_it_done(name):
+    """One Get It Done file, cut down to reports about water and a count of everything else. Keeps a flood flag, never the text."""
+    folder = RAW / "get_it_done"
+    paths = folder / f"{name}_water.csv", folder / f"{name}_other.csv"
+    if not all(p.exists() for p in paths):
+        columns = ["service_request_id", "service_request_parent_id", "date_requested", "service_name", "service_name_detail", "status", "lat", "lng", "comm_plan_name"]
+        df = pd.read_csv(io.BytesIO(get(GET_IT_DONE.format(name)).content), usecols=columns + ["public_description"], low_memory=False)
+        detail = df.service_name_detail.fillna("")
+        df["says_flood"] = df.service_name.isin(TEXT_SERVICES) & df.public_description.fillna("").str.contains(FLOOD_TEXT)
+        keep = (df.service_name == "Street Flooded") | ((df.service_name == "ROW Maintenance") & (detail == "FLOODED")) \
+            | ((df.service_name == "Stormwater") & detail.str.contains("DRAIN|CULVERT|CHANNEL")) | df.says_flood
+        other = df[~df.service_name.isin(["Street Flooded", "Stormwater", "ROW Maintenance", "Stormwater Code Enforcement"])][["date_requested", "lat", "lng"]].dropna()
+        keys = [other.date_requested.str[:4].rename("year"), (other.lat // BLOCK).astype(int).rename("row"), (other.lng // BLOCK).astype(int).rename("col")]
+        folder.mkdir(exist_ok=True)
+        for part, path in zip((df[keep][columns + ["says_flood"]], other.groupby(keys).size().rename("reports").reset_index()), paths):
+            part.to_csv(path.with_suffix(".tmp"), index=False)
+            path.with_suffix(".tmp").rename(path)
+    return [pd.read_csv(p) for p in paths]
+
+
 def sd_report_counts():
     """How many reports about anything except water each block files per year: a measure of reporting habits."""
-    parts = []
-    for name in [f"closed_{y}" for y in range(2018, pd.Timestamp.today().year + 1)]:
-        df = pd.read_csv(io.BytesIO(get(GET_IT_DONE.format(name)).content), usecols=["date_requested", "service_name", "lat", "lng"], low_memory=False)
-        df = df[~df.service_name.isin(["Street Flooded", "Stormwater", "ROW Maintenance", "Stormwater Code Enforcement"])].dropna()
-        keys = [df.date_requested.str[:4].rename("year"), (df.lat // BLOCK).astype(int).rename("row"), (df.lng // BLOCK).astype(int).rename("col")]
-        parts.append(df.groupby(keys).size().rename("reports").reset_index())
+    parts = [get_it_done(f"closed_{y}")[1] for y in range(2018, pd.Timestamp.today().year + 1)]
     return pd.concat(parts).groupby(["year", "row", "col"], as_index=False).reports.sum()
 
 
 def sd_reports():
     """Get It Done reports about drains or flooded streets, 2016 to now."""
-    columns = ["service_request_id", "service_request_parent_id", "date_requested", "service_name", "service_name_detail",
-               "status", "lat", "lng", "comm_plan_name"]
-    parts = []
-    for name in [f"closed_{y}" for y in range(2016, pd.Timestamp.today().year + 1)] + ["open"]:
-        df = pd.read_csv(io.BytesIO(get(GET_IT_DONE.format(name)).content), usecols=columns, low_memory=False)
-        detail = df.service_name_detail.fillna("")
-        keep = (df.service_name == "Street Flooded") | ((df.service_name == "ROW Maintenance") & (detail == "FLOODED")) \
-            | ((df.service_name == "Stormwater") & detail.str.contains("DRAIN|CULVERT|CHANNEL"))
-        parts.append(df[keep])
-    return pd.concat(parts)
+    return pd.concat([get_it_done(name)[0] for name in [f"closed_{y}" for y in range(2016, pd.Timestamp.today().year + 1)] + ["open"]])
 
 
 def main():

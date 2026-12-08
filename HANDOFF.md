@@ -49,13 +49,13 @@ Track A writes these files and Track B reads them. They now hold real model outp
 | `storms` | List of `{id, label, rain_mm_24h}`, the choices in the storm selector. Read this list; do not hard-code it. |
 | `caveats` | List of sentences to show on the How it works page |
 
-**`areas.json`** (map squares), **`streets.json`** (at most 3,000 street segments) and **`drains.json`** (at most 2,000 drains): lists of objects. `streets.json` holds only the streets most at risk, so a street that is missing from it is not proven safe. Look it up in `lookup.json`, or show the risk of the area it is in.
+**`areas.json`** (map squares: 500 m in the City, mostly 1 km in the rest of the county), **`streets.json`** (at most 3,000 street segments) and **`drains.json`** (at most 2,000 drains): lists of objects. `streets.json` holds only the streets most at risk, so a street that is missing from it is not proven safe. Look it up in `lookup.json`, or show the risk of the area it is in.
 
 | Field | Areas | Streets | Drains | Meaning |
 |---|---|---|---|---|
 | `id` | yes | yes | yes | Unique string |
 | `name` | yes | yes | yes | Text to display |
-| `neighborhood` | yes | yes | | Neighborhood name. Use it for menus: there are about 2,700 areas. A drain's neighborhood is its area's. |
+| `neighborhood` | yes | yes | | Neighborhood name. Use it for menus: there are about 9,000 areas. A drain's neighborhood is its area's. |
 | `bbox` | yes | | | `[west, south, east, north]` |
 | `area_id` | | yes | yes | The area it belongs to |
 | `line` | | yes | | Path as `[[lat, lon], ...]` |
@@ -67,7 +67,7 @@ Track A writes these files and Track B reads them. They now hold real model outp
 
 In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`; call it "flood risk" everywhere. For drains it means flood risk at that spot, not how likely the drain is to be clogged. `severity` is an id from `meta.severity_levels`. `reasons` holds one to three plain sentences.
 
-**`lookup.json`**: a rating for every named street, about 30,000 blocks, for search. To keep it small, repeated text is stored once and referred to by its position in a list.
+**`lookup.json`** (the City) and **`lookup-county.json`** (the rest of San Diego County): a rating for every named street, about 98,000 blocks in all, for search. Outside the City, streets have no cross streets in their names. To keep it small, repeated text is stored once and referred to by its position in a list.
 
 | Field | Meaning |
 |---|---|

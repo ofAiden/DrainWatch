@@ -6,7 +6,7 @@ Your eight earlier tasks are on the site. One new task is left. Start with `git 
 
 ## Your task: let people find any street
 
-The site can only find the 3,000 streets drawn on the map. The model now rates 30,081 street blocks, in the new file `site-data/lookup.json`. I wrote and tested the page change as a patch. From the repo root, run:
+The map now covers all of San Diego County, with no changes needed from you. But search can only find the 3,000 City streets drawn on the map. We now rate about 98,000 street blocks: 30,081 in the City (`site-data/lookup.json`) and 67,757 in the rest of the county (`site-data/lookup-county.json`). I wrote and tested the page change as a patch. From the repo root, run:
 
 ```
 git apply --3way contract/street-search.patch
@@ -15,10 +15,11 @@ git apply --3way contract/street-search.patch
 It changes three files:
 
 - `web/home.js`: search covers every rated street and understands full addresses, such as "3950 Ocean View Boulevard, San Diego, CA". Tapping the map or using your location finds the nearest of all those streets. It also fixes short result lists ending with the word "null".
-- `web/app.js`: exports `getJSON`, which the search needs.
-- `web/how.html`: updates the accuracy numbers, which are now out of date, and two other lines.
+  Tapping a spot with no road shows the nearest area.
+- `web/app.js`: exports `getJSON`, which the search needs, and draws the map faster.
+- `web/how.html`: updates the accuracy numbers, which are out of date, and explains the rest of the county.
 
-The new file is about 730 KB to download, so the page loads it only when someone first searches, taps the map or uses their location. If it fails to load, search falls back to the streets on the map.
+The two files are about 2.3 MB to download, so the page loads them only when someone first searches, taps the map or uses their location. If they fail to load, search falls back to the streets on the map.
 
 **You're done when** these searches work at 390 and 1280 pixels wide, with no errors in the console:
 
@@ -26,7 +27,8 @@ The new file is about 730 KB to download, so the page loads it only when someone
 |---|---|
 | `1234 University Ave` | One block, Vermont St to Richmond St |
 | `3950 Ocean View Boulevard, San Diego, CA 92113` | One block, S 39th St to S 40th St |
-| `100 Broadway` | Two blocks to choose from, and no "null" |
+| `276 Fourth Ave, Chula Vista, CA` | Two blocks to choose from, and no "null" |
+| `200 Civic Center Way, El Cajon` | One block, in El Cajon |
 | `zzzz` | Nothing was found |
 
 After it works, delete `contract/street-search.patch`; that one file is yours to remove. The About page also still needs the team names and contact details.
@@ -41,6 +43,7 @@ This applies to the site, the PDF and the video.
 | It ranked the flooded block higher 78% of the time, against 74% for counting past reports nearby | It is 78% accurate |
 | The National Weather Service has issued a Flood Warning | Floodless warns of flooding |
 | 20 mm of rain is forecast, close to our moderate storm | Your street will flood today |
+| Outside the City, it rates neighborhoods by their past floods | It rates every street in the county |
 | It ranks drains by flood risk where they are | It finds clogged drains |
 | Severity is an estimate for the neighborhood, learned from one storm | It predicts how deep the water will get on your street |
 | The photo model was tested on culvert photos | The photo model works on San Diego drains |
@@ -81,7 +84,22 @@ For all but the correlation, 0.5 is guessing and 1 is perfect. For the correlati
 - The NWS result (0.67) was wrong. I matched floods to the wrong season, so the ratings already knew about some of them. The table has the right number.
 - I said the severe and moderate areas were places where homes flooded in January 2024. That was true of only some of them.
 
-In a heavy storm, 82 of 2,718 areas are now severe or moderate, most of them in Southeastern San Diego, Mission Bay Park, Skyline-Paradise Hills and Encanto. Where FEMA measured deep water in January 2024, we use that. Elsewhere it is an estimate. In Mission Bay Park it comes from 6 homes in one census block group that covers the whole park.
+In a heavy storm, 82 of the City's 2,718 areas are now severe or moderate, most of them in Southeastern San Diego, Mission Bay Park, Skyline-Paradise Hills and Encanto. Where FEMA measured deep water in January 2024, we use that. Elsewhere it is an estimate. In Mission Bay Park it comes from 6 homes in one census block group that covers the whole park.
+
+### The rest of the county
+
+City flood reports stop at the city limits, so the rest of the county is rated another way: by past floods nearby. We count flood insurance claims since 1998, homes FEMA found flooded in January 2024, and floods the National Weather Service logged since 2018. These are ratings for neighborhoods, not streets.
+
+| Check outside the City, using only records from before July 2023 | Our rating | FEMA flood zones |
+|---|---|---|
+| Neighborhoods where 3 or more homes flooded in January 2024 | 0.82 | 0.46 |
+| Neighborhoods near floods the Weather Service logged after that | 0.77 | 0.52 |
+
+Two warnings. We chose this method after seeing how it did on these checks, so it will probably do somewhat worse on the next storm. And it is better at telling which towns flood than which parts of a town do.
+
+We first tried the City model's knowledge of terrain outside the City. It was no better than guessing (0.51, where 0.5 is guessing), so we didn't use it.
+
+Drains and the crews page still cover only the City, because the drain map we use covers only the City.
 
 ### What helped the model, and what didn't
 
@@ -101,17 +119,18 @@ Leave `debris_score` empty for San Diego. Trained on one photo set and tested on
 | [FEMA aid applications](https://www.fema.gov/openfema-data-page/individuals-and-households-program-valid-registrations-v2), January 2024 | Inches of water in homes, by census block group. 1,354 homes in our area had water recorded. | Used to learn severity, and as a check |
 | [City drain inspections](https://webmaps.sandiego.gov/arcgis/rest/services/Hosted/Storm_Drain_Structure_FY23/FeatureServer) | 55,469 inspections, July 2021 to June 2023: which drains were cleaned and, for some, how much debris came out | Shown on drains, and used as a check |
 | [City list of flooding roads](https://webmaps.sandiego.gov/arcgis/rest/services/Hosted/sdclimate_historical_road_flooding/FeatureServer) | 56 road segments that flood in rain and 8 that flood at high tide | Used as a check |
-| FEMA flood insurance claims (`NfipClaims` version 3) | 213 San Diego County claims from 2024, some with depths | Not used yet |
-| [National Weather Service storm reports](https://mesonet.agron.iastate.edu/lsr/) | 388 flood reports in San Diego County since 2018, 233 in and near the city | Used as a check |
+| FEMA flood insurance claims (`NfipClaims` version 3) | 2,384 San Diego County claims since 1978, by census block group | Used for ratings outside the City |
+| [National Weather Service storm reports](https://mesonet.agron.iastate.edu/lsr/) | 388 flood reports in San Diego County since 2018, 233 in and near the city | Used as a check in the City, and for ratings outside it |
+| SANDAG roads and city boundaries | About 150,000 road segments in the county | Used for street names outside the City |
 | [County stream and rain gauges](https://sandiego.onerain.com/) | Water levels in creeks and rivers, not streets | Not used |
 | [NOAA hourly rain, 1 km](https://registry.opendata.aws/noaa-nws-aorc/) | Rain for each square kilometer, 2018 to 2025 | Used to train the model |
 | Street flood-depth sensors | | None found |
 
-To reproduce the numbers: `ml/download.py` gets the data, `ml/sandiego.py` runs the main test, `ml/validate.py` runs the checks, and `ml/compare.py` compares designs.
+To reproduce the numbers: `ml/download.py` gets the data, `ml/sandiego.py` runs the main test, `ml/validate.py` runs the checks, `ml/county.py` checks the rest of the county, and `ml/compare.py` compares designs.
 
 ## What the model side does next
 
-1. Test severity on a second storm, using FEMA flood insurance claims.
+1. Try past insurance claims in the City's severity ratings. In a first look, claims plus FEMA flood zones matched the homes flooded in January 2024 better than our rating did (0.79 against 0.65). That needs a proper test.
 2. Ask the City for newer cleaning records and flood-response records.
 
 Both would arrive through `site-data/`, so the site should need no changes.

@@ -5,6 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
+caffeinate -i -w $$ &  # or the Mac falls asleep mid-download
 echo "== $(date '+%Y-%m-%d %H:%M')"
 
 # never sweep up work in progress

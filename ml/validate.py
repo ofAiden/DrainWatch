@@ -16,7 +16,7 @@ import sandiego as sd
 from download import BLOCK, RAW
 
 BOOTSTRAPS = 500
-NWS_SEASONS = (2022, 2023, 2024, 2025, 2026)
+NWS_SEASONS = (2021, 2022, 2023, 2024, 2025, 2026)
 NWS_KM = 1  # the Weather Service gives places to 0.01 degrees, about 1 km
 AUC = "AUC: 0.5 is guessing, 1 is perfect"
 
@@ -64,7 +64,7 @@ def nws(rows):
     """Blocks within 1 km of a flood the National Weather Service logged that season, each season predicted from earlier ones only."""
     r = pd.read_csv(RAW / "nws_reports.csv")
     t = pd.to_datetime(r.valid)
-    r = r.assign(season=t.dt.year + (t.dt.month >= 7))
+    r = r.assign(season=t.dt.year - (t.dt.month < 7))  # named for the year it starts, as in sandiego.py
     b = rows[(rows.storm == "heavy") & rows.season.isin(NWS_SEASONS)]
     flat = lambda lat, lon: np.c_[lat, lon * np.cos(np.radians(32.8))] * 111.2  # km
     y = np.zeros(len(b), bool)
@@ -73,7 +73,7 @@ def nws(rows):
         y[k] = cKDTree(flat(g.lat, g.lon)).query(flat(b.lat[k], b.lon[k]))[0] <= NWS_KM
     scores = {"Floodless": b.model, "Counting past flood reports nearby": b.flood_near_1, "Reporting habits alone": b.habits}
     season = b.season.to_numpy()
-    return check("Places the National Weather Service logged flooding, 2021 to 2026 (blocks within 1 km)", f"Ranking accuracy within a season ({AUC})",
+    return check("Places the National Weather Service logged flooding, July 2021 on (blocks within 1 km)", f"Ranking accuracy within a season ({AUC})",
                  y.sum(), sd.squares(b), scores, lambda s, i: within(y[i], s[i], season[i]))
 
 

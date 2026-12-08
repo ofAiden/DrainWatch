@@ -68,10 +68,20 @@ def main():
         need(d["area_id"] in area_ids, f"{d['id']}: unknown area_id")
         need(in_san_diego(d["lat"], d["lon"]), f"{d['id']}: outside San Diego")
 
+    k = load("lookup.json")
+    need(k["storms"] == [s["id"] for s in meta["storms"]] and set(k["severities"]) == severity_ids and set(k["confidences"]) == LEVELS, "lookup: storms, severities or confidences")
+    for area_id, confidence, severity, score, reasons in k["blocks"]:
+        need(area_id in area_ids, f"lookup: unknown area {area_id}")
+        need(k["confidences"][confidence] and k["severities"][severity], "lookup: confidence or severity")
+        need(len(score) == len(reasons) == len(storm_ids) and all(0 <= s <= 100 for s in score), "lookup: scores")
+        need(all(1 <= len(r) <= 3 and all(k["reasons"][i] for i in r) for r in reasons), "lookup: reasons")
+    for name, neighborhood, lat, lon, block, low, high in k["streets"]:
+        need(name and k["neighborhoods"][neighborhood] is not None and k["blocks"][block] and in_san_diego(lat, lon) and 0 <= low <= high, f"lookup: {name}")
+
     for row in results:
         need(RESULT <= row.keys(), f"results row is missing {RESULT - row.keys()}")
 
-    print(f"site-data ok: {meta['status']}, {len(areas)} areas, {len(streets)} streets, {len(drains)} drains, {len(results)} results")
+    print(f"site-data ok: {meta['status']}, {len(areas)} areas, {len(streets)} streets, {len(drains)} drains, {len(k['streets'])} searchable streets, {len(results)} results")
 
 
 if __name__ == "__main__":

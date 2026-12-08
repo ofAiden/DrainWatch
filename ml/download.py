@@ -146,9 +146,12 @@ def sd_flood_zones():
             return pd.DataFrame({"geometry": parts})
 
 
+HOUSE_NUMBERS = ["pv_llowadd", "pv_lhighad", "pv_rlowadd", "pv_rhighad"]  # lowest and highest, left and right side
+
+
 def sd_streets():
     features = [f for f in get(SD_STREETS).json()["features"] if f["geometry"]]
-    return pd.DataFrame([{**{k: f["properties"][k] for k in ("objectid", "rd20full", "xstrt1", "xstrt2", "cpname")},
+    return pd.DataFrame([{**{k: f["properties"][k] for k in ("objectid", "rd20full", "xstrt1", "xstrt2", "cpname", *HOUSE_NUMBERS)},
                           "geometry": json.dumps(f["geometry"])} for f in features])
 
 

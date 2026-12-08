@@ -6,6 +6,7 @@ FEMA high-risk flood zone. Rain is left out on purpose: in January 2024 the heav
 the worst flooding was, so a rain input took the credit that belongs to the place, and the site's
 storms assume the same rain everywhere. Terrain inputs did worse than the flood zone on its own.
 """
+import numpy as np
 import pandas as pd
 import shapely
 from sklearn.linear_model import PoissonRegressor
@@ -75,5 +76,6 @@ def severity(deep, shallow):
 
 
 def severities(a, x):
-    """Severity for each row of x, from models fit on block groups a."""
-    return pd.Series([severity(*v) for v in zip(*(share(fit(a, d), x) for d in (12, 4)))], x.index)
+    """Severity for each block group in x: what FEMA measured there in January 2024 or what the model predicts, whichever is worse."""
+    measured = {d: (a[f"wet_{d}"] / a.homes).reindex(x.index).fillna(0) for d in DEPTHS}
+    return pd.Series([severity(*v) for v in zip(*(np.maximum(measured[d], share(fit(a, d), x)) for d in (12, 4)))], x.index)

@@ -107,7 +107,7 @@ DW.load().then(D => {
     const area = areas.find(a => lon >= a.bbox[0] && lon <= a.bbox[2] && lat >= a.bbox[1] && lat <= a.bbox[3]);
     if (area) return show({kind: "area", item: area}, "No higher-risk street is listed right here, so this is the area's risk:");
     expand(true);
-    answer.replaceChildren(el("p", {}, "This spot is outside the areas DrainWatch covers."));
+    answer.replaceChildren(el("p", {}, "This spot is outside the areas Floodless covers."));
   }
   function youAreHere(lat, lon) {
     if (you) you.remove();

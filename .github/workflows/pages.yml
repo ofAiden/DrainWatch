@@ -24,7 +24,7 @@ jobs:
           mkdir -p _site/vision
           cp -r web site-data _site/
           cp vision/results.json _site/vision/ 2>/dev/null || true
-          printf '<!DOCTYPE html><meta http-equiv="refresh" content="0; url=web/"><a href="web/">DrainWatch</a>\n' > _site/index.html
+          printf '<!DOCTYPE html><meta http-equiv="refresh" content="0; url=web/"><a href="web/">Floodless</a>\n' > _site/index.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

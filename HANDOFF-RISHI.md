@@ -25,7 +25,7 @@ Start with `git pull --rebase origin main`. Edit only `web/` and `vision/`; [HAN
 In the first paragraph, change "how deep the water could get, and why" to "and why". Above the accuracy table, add:
 
 ```html
-<p>We tested DrainWatch on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 80% of the time. Counting past flood reports nearby got 76%, and guessing gets 50%.</p>
+<p>We tested Floodless on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 80% of the time. Counting past flood reports nearby got 76%, and guessing gets 50%.</p>
 ```
 
 ### 2. Say what the drain ranking means
@@ -86,7 +86,7 @@ This applies to the site, the PDF and the video.
 |---|---|
 | It predicts where flooding is likely to be reported | It predicts floods, or it warns people |
 | It ranked the flooded block higher 80% of the time, against 76% for counting past reports nearby | It is 80% accurate |
-| The National Weather Service has issued a Flood Warning | DrainWatch warns of flooding |
+| The National Weather Service has issued a Flood Warning | Floodless warns of flooding |
 | 20 mm of rain is forecast, close to our moderate storm | Your street will flood today |
 | It ranks drains by flood risk where they are | It finds clogged drains |
 | Severity is an estimate for the neighborhood, learned from one storm | It predicts how deep the water will get on your street |
@@ -98,7 +98,7 @@ This applies to the site, the PDF and the video.
 
 Reports since July 2025, in parts of the city the model had not trained on. The last column says whether the lead is larger than chance.
 
-| Storm | DrainWatch | Counting past reports nearby | Clearly better? |
+| Storm | Floodless | Counting past reports nearby | Clearly better? |
 |---|---|---|---|
 | **All** | **80%** | **76%** | **Yes** |
 | Light | 73% | 70% | No |
@@ -107,7 +107,7 @@ Reports since July 2025, in parts of the city the model had not trained on. The 
 
 ### Checks against records the model never learned from
 
-| Check | DrainWatch | Compared with | Meaning |
+| Check | Floodless | Compared with | Meaning |
 |---|---|---|---|
 | Roads the City lists as flooding in rain | 0.90 | 0.89, counting past reports nearby | Very good, but no better than simple counting |
 | Places the National Weather Service logged flooding, 2021 to 2026 | 0.67 | 0.65, counting past reports nearby | Fair; NWS places are only given to about 1 km |

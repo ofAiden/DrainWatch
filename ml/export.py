@@ -31,7 +31,7 @@ CAVEATS = [
     "Confidence reflects how many past reports a place has, not how often its rating has proved right.",
     "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing; a drain's own cleaning history did better. Drains on the same block share a score, and those the City cleaned more often come first.",
     "Storm choices assume the same rain across the whole city. Real storms are uneven.",
-    "DrainWatch is not a flood warning. Check weather.gov for warnings.",
+    "Floodless is not a flood warning. Check weather.gov for warnings.",
 ]
 
 
@@ -188,8 +188,8 @@ def main():
         item["facts"]["times_cleaned"] = int(d.cleaned)
 
     results = [r for r in json.loads((RAW / "sd_results.json").read_text())
-               if r["test"].endswith("all storms") or r["model"] in ("DrainWatch", "Counting past flood reports nearby")]
-    results += [r for r in json.loads((RAW / "sd_checks.json").read_text()) if r["model"] not in ("Reporting habits alone", "DrainWatch, ties broken by cleaning history")]
+               if r["test"].endswith("all storms") or r["model"] in ("Floodless", "Counting past flood reports nearby")]
+    results += [r for r in json.loads((RAW / "sd_checks.json").read_text()) if r["model"] not in ("Reporting habits alone", "Floodless, ties broken by cleaning history")]
     meta = {"status": "model", "generated": f"{pd.Timestamp.today():%Y-%m-%d}", "city": "San Diego", "center": [32.76, -117.13],
             "storms": [{"id": s, "label": LABELS[s], "rain_mm_24h": mm} for s, mm in STORM_MM.items()],
             "severity_levels": SEVERITY, "caveats": CAVEATS}

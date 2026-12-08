@@ -36,13 +36,13 @@ const DW = (() => {
       el("a", {href, "aria-current": href === active ? "page" : null}, label)));
     document.body.prepend(
       el("a", {class:"skip", href:"#main"}, "Skip to content"),
-      el("header", {class:"site"}, el("a", {class:"brand", href:"index.html"}, "DrainWatch"), nav, el("span", {id:"demo-slot"})),
-      el("div", {class:"notice", role:"note"}, "DrainWatch shows estimated flood risk for planning. It does not issue flood warnings. For warnings, check ",
+      el("header", {class:"site"}, el("a", {class:"brand", href:"index.html"}, "Floodless"), nav, el("span", {id:"demo-slot"})),
+      el("div", {class:"notice", role:"note"}, "Floodless shows estimated flood risk for planning. It does not issue flood warnings. For warnings, check ",
         el("a", {href:"https://www.weather.gov/sgx/"}, "the National Weather Service (weather.gov)"), "."));
     const box = el("div", {class:"alerts", role:"status"});
     document.querySelector(".notice").after(box);
     floodAlerts(32.76, -117.13).then(list => box.append(...list.map(alertNote))).catch(() => {});
-    document.body.append(el("footer", {}, "DrainWatch · estimated risk only, not a warning service · ", el("a", {href:"https://www.weather.gov/"}, "weather.gov")));
+    document.body.append(el("footer", {}, "Floodless · estimated risk only, not a warning service · ", el("a", {href:"https://www.weather.gov/"}, "weather.gov")));
   }
 
   // Official flood alerts from the National Weather Service. They are the Weather Service's warnings, not ours.

@@ -45,7 +45,7 @@ DW.load().then(D => {
       const r = d.by_storm[storm];
       lines.push([i + 1, d.id, d.name, hoodOf(D, d), r.priority, r.score, d.lat, d.lon, k.toFixed(2), r.reasons[0]].map(q).join(","));
     });
-    const a = el("a", {href: URL.createObjectURL(new Blob([lines.join("\r\n")], {type: "text/csv"})), download: `drainwatch-route-${storm}.csv`});
+    const a = el("a", {href: URL.createObjectURL(new Blob([lines.join("\r\n")], {type: "text/csv"})), download: `floodless-route-${storm}.csv`});
     document.body.append(a); a.click(); a.remove();
   });
   build();

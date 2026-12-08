@@ -1,4 +1,4 @@
-"""Compare model designs from the flood literature on the seasons used to choose DrainWatch's design.
+"""Compare model designs from the flood literature on the seasons used to choose Floodless's design.
 
 Run: .venv/bin/python ml/compare.py   (about an hour; the terrain net alone takes 35 minutes)
 """
@@ -180,7 +180,7 @@ def main(steps=600, slow=True):
         "Transformer": lambda: Net(Transformer, pictures, steps),
         **({"Terrain picture net": lambda: Net(TerrainFusion, pictures, steps), "TabPFN v2": TabPFN} if slow else {}),
     }
-    scores = {"DrainWatch": sd.unseen(rows, SEASONS, sd.MODEL_FEATURES, repeats=1), "Counting past flood reports nearby": rows.flood_near_1}
+    scores = {"Floodless": sd.unseen(rows, SEASONS, sd.MODEL_FEATURES, repeats=1), "Counting past flood reports nearby": rows.flood_near_1}
     for name, make in designs.items():
         scores[name] = sd.unseen(rows, SEASONS, sd.MODEL_FEATURES, lambda r, f: make().fit(r, f),
                                  lambda m, r, f: m.score(r.assign(**r[sd.HABITS].median()), f), repeats=1)

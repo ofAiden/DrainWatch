@@ -4,7 +4,7 @@ DW.load().then(D => {
   const box = document.getElementById("detail"), d = D.drains.find(x => x.id === DW.qs("id"));
   if (!d) return box.append(el("p", {class: "panel"}, "Drain not found. ", el("a", {href: "crews.html"}, "See the ranked list.")));
   const storms = D.meta.storms, sid = storms.some(s => s.id === DW.qs("storm")) ? DW.qs("storm") : storms[0].id;
-  document.title = d.name + " · DrainWatch";
+  document.title = d.name + " · Floodless";
   box.append(el("h1", {}, d.name),
     el("p", {class: "muted"}, `${D.areaById[d.area_id]?.name || ""} · ${d.lat.toFixed(5)}, ${d.lon.toFixed(5)} · `, DW.conf(d.confidence)));
   const url = d.facts?.photo_url;

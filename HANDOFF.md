@@ -1,12 +1,12 @@
-# DrainWatch: two-track handoff
+# Floodless: two-track handoff
 
 Website tasks and the latest findings are in [HANDOFF-RISHI.md](HANDOFF-RISHI.md).
 
-Two sessions build DrainWatch at the same time. Track A builds the model and Track B builds the website. They share only the JSON files in `site-data/`, whose format is fixed below.
+Two sessions build Floodless at the same time. Track A builds the model and Track B builds the website. They share only the JSON files in `site-data/`, whose format is fixed below.
 
 ## The project
 
-DrainWatch shows which San Diego areas and streets are likely to flood in a storm, how badly, and why. It has two audiences, in this order:
+Floodless shows which San Diego areas and streets are likely to flood in a storm, how badly, and why. It has two audiences, in this order:
 
 1. **Residents**: "Is my street at risk, how bad could it get, and why?"
 2. **City crews**: "Which drains should we inspect first before it rains?"
@@ -112,7 +112,7 @@ It is done when:
 - every rank shows its reasons in plain words and a confidence label;
 - risk, severity and priority are shown with text or an icon as well as color;
 - it works at phone width and by keyboard, and loads quickly on a slow connection;
-- every page says DrainWatch shows estimated risk, does not issue flood warnings, and links to weather.gov;
+- every page says Floodless shows estimated risk, does not issue flood warnings, and links to weather.gov;
 - the demo-data label shows while `meta.status` is `"demo"`;
 - empty `results.json` and `null` facts do not break a page;
 - text from the JSON files is inserted as text, not as HTML.

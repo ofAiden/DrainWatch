@@ -201,7 +201,7 @@ def fair_auc(y, score, group, weights):
     return won / floods
 
 
-def compare(rows, scores, seasons, test, ours="DrainWatch"):
+def compare(rows, scores, seasons, test, ours="Floodless"):
     """Score every model on the same rows, with ranges from resampling whole squares."""
     groups, _ = equal_reporters(rows)
     square, n = squares(rows), squares(rows).max() + 1
@@ -235,9 +235,9 @@ def main():
     rows = season_rows(places, reports, rain, end)
     print(f"{len(places):,} blocks; {int(rows.floods.sum()):,} block-days with a rainy-day flood report since {FIRST_SEASON}")
     scores = {
-        "DrainWatch": unseen(rows, FINAL_SEASONS, MODEL_FEATURES),
-        "DrainWatch without past reports": unseen(rows, FINAL_SEASONS, ["storm_mm"] + HABITS + PHYSICAL),
-        "DrainWatch without terrain or records": unseen(rows, FINAL_SEASONS, ["storm_mm"] + HABITS + GROUPS["history"]),
+        "Floodless": unseen(rows, FINAL_SEASONS, MODEL_FEATURES),
+        "Floodless without past reports": unseen(rows, FINAL_SEASONS, ["storm_mm"] + HABITS + PHYSICAL),
+        "Floodless without terrain or records": unseen(rows, FINAL_SEASONS, ["storm_mm"] + HABITS + GROUPS["history"]),
         "Counting past flood reports nearby": rows.flood_near_1,
         "Counting past flood reports on the block": rows.flood_reports,
         "Simulated ponding alone": rows.pond_in,

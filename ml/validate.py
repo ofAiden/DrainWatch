@@ -1,4 +1,4 @@
-"""Check DrainWatch against public records it never learned from.
+"""Check Floodless against public records it never learned from.
 
 Run: .venv/bin/python ml/validate.py
 """
@@ -56,7 +56,7 @@ def roads(rows):
     roads = shapely.union_all(shapely.from_geojson(r[r["type"] == "Precipitation"].geometry.values)).buffer(0.0003)
     south, west = b.index.get_level_values(0) * BLOCK, b.index.get_level_values(1) * BLOCK
     y = shapely.intersects(roads, shapely.box(west, south, west + BLOCK, south + BLOCK))
-    scores = {"DrainWatch": b.model, "Counting past flood reports nearby": b.flood_near_1, "Reporting habits alone": b.habits}
+    scores = {"Floodless": b.model, "Counting past flood reports nearby": b.flood_near_1, "Reporting habits alone": b.habits}
     return check("Roads the City lists as flooding in rain", f"Ranking accuracy ({AUC})", y.sum(), sd.squares(b), scores, lambda s, i: roc_auc_score(y[i], s[i]))
 
 
@@ -71,7 +71,7 @@ def nws(rows):
     for s, g in r[r.season.isin(NWS_SEASONS)].groupby("season"):
         k = (b.season == s).to_numpy()
         y[k] = cKDTree(flat(g.lat, g.lon)).query(flat(b.lat[k], b.lon[k]))[0] <= NWS_KM
-    scores = {"DrainWatch": b.model, "Counting past flood reports nearby": b.flood_near_1, "Reporting habits alone": b.habits}
+    scores = {"Floodless": b.model, "Counting past flood reports nearby": b.flood_near_1, "Reporting habits alone": b.habits}
     season = b.season.to_numpy()
     return check("Places the National Weather Service logged flooding, 2021 to 2026 (blocks within 1 km)", f"Ranking accuracy within a season ({AUC})",
                  y.sum(), sd.squares(b), scores, lambda s, i: within(y[i], s[i], season[i]))
@@ -88,7 +88,7 @@ def homes(rows):
     a = a[(a.blocks >= 2) & (g.set_index("geoid").hu100.reindex(a.index) > 50)]
     f = pd.read_csv(RAW / "fema_homes.csv", dtype={"geoid": str})
     f = f[f.flooded.fillna(False).astype(bool) & (f.water_in > 0)].groupby("geoid").water_in.agg(["size", "median"]).reindex(a.index)
-    names = {"DrainWatch": a.model, "Counting past flood reports nearby": a.near, "Simulated ponding alone": a.pond, "FEMA flood zone": a.zone, "Reporting habits alone": a.habits}
+    names = {"Floodless": a.model, "Counting past flood reports nearby": a.near, "Simulated ponding alone": a.pond, "FEMA flood zone": a.zone, "Reporting habits alone": a.habits}
     square = pd.factorize(pd.Series(list(zip(a.lat // 0.03, a.lon // 0.03))))[0]
     y = (f["size"] >= 3).to_numpy()
     out = check("Neighborhoods where 3 or more homes flooded, January 2024", f"Ranking accuracy ({AUC})", y.sum(), square, names,
@@ -107,7 +107,7 @@ def depths(rows):
     out = []
     for inches, words in zip(depth.DEPTHS, ("4 inches", "a foot")):
         y = (a[f"wet_{inches}"] >= 3).to_numpy()
-        names = {"DrainWatch depth model": depth.held_out(a, inches), "Simulated ponding alone": a.pond75, "FEMA flood zone": a.flood_zone}
+        names = {"Floodless depth model": depth.held_out(a, inches), "Simulated ponding alone": a.pond75, "FEMA flood zone": a.flood_zone}
         out += check(f"Neighborhoods where 3 or more homes got {words} of water or more, January 2024 (learned from other neighborhoods)",
                      f"Ranking accuracy ({AUC})", y.sum(), a.square.to_numpy(), names, lambda s, i: roc_auc_score(y[i], s[i]) if 0 < y[i].sum() < y[i].size else np.nan)
     return out
@@ -124,9 +124,9 @@ def drains(rows):
     y, watershed = x.cleaned.to_numpy(bool), x.wma.to_numpy()
     square = pd.factorize(pd.Series(list(zip(x.lat // 0.03, x.lon // 0.03))))[0]
     return check("Drains that needed cleaning, July 2022 to June 2023", f"Ranking accuracy within a watershed ({AUC})", y.sum(), square,
-                 {"DrainWatch": x.model, "Cleaned the year before": x.before,
-                  "DrainWatch, ties broken by cleaning history": x.model.rank(method="dense") + 0.5 * x.before,
-                  "Cleaned the year before, then DrainWatch": x.before + 0.5 * x.model.rank(pct=True)}, lambda s, i: within(y[i], s[i], watershed[i]))
+                 {"Floodless": x.model, "Cleaned the year before": x.before,
+                  "Floodless, ties broken by cleaning history": x.model.rank(method="dense") + 0.5 * x.before,
+                  "Cleaned the year before, then Floodless": x.before + 0.5 * x.model.rank(pct=True)}, lambda s, i: within(y[i], s[i], watershed[i]))
 
 
 def main():

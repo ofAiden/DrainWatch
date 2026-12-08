@@ -75,7 +75,10 @@ def severity(deep, shallow):
     return "severe" if deep >= SHARE else "moderate" if shallow >= SHARE else "minor"
 
 
-def severities(a, x):
-    """Severity for each block group in x: what FEMA measured there in January 2024 or what the model predicts, whichever is worse."""
-    measured = {d: (a[f"wet_{d}"] / a.homes).reindex(x.index).fillna(0) for d in DEPTHS}
+def severities(a, x, seen=None):
+    """Severity for each block group in x: what FEMA measured there in January 2024 or what the model predicts, whichever is worse.
+
+    Learns from block groups `a`. `seen` holds the measurements for x, if they are not in `a`."""
+    seen = a if seen is None else seen
+    measured = {d: (seen[f"wet_{d}"] / seen.homes).reindex(x.index).fillna(0) for d in DEPTHS}
     return pd.Series([severity(*v) for v in zip(*(np.maximum(measured[d], share(fit(a, d), x)) for d in (12, 4)))], x.index)

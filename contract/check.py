@@ -18,7 +18,7 @@ def need(ok, message):
 
 
 def in_san_diego(lat, lon):
-    return 32.4 < lat < 33.3 and -117.5 < lon < -116.8
+    return 32.4 < lat < 33.6 and -117.7 < lon < -116.0
 
 
 def check_item(item, storm_ids, severity_ids):
@@ -32,6 +32,17 @@ def check_item(item, storm_ids, severity_ids):
         need(storm["priority"] in LEVELS, f"{where}: priority")
         need(storm["severity"] in severity_ids, f"{where}: severity")
         need(1 <= len(storm["reasons"]) <= 3 and all(storm["reasons"]), f"{where}: needs 1-3 reasons")
+
+
+def check_lookup(k, meta, area_ids, storm_ids, severity_ids):
+    need(k["storms"] == [s["id"] for s in meta["storms"]] and set(k["severities"]) == severity_ids and set(k["confidences"]) == LEVELS, "lookup: storms, severities or confidences")
+    for area_id, confidence, severity, score, reasons in k["blocks"]:
+        need(area_id in area_ids, f"lookup: unknown area {area_id}")
+        need(k["confidences"][confidence] and k["severities"][severity], "lookup: confidence or severity")
+        need(len(score) == len(reasons) == len(storm_ids) and all(0 <= s <= 100 for s in score), "lookup: scores")
+        need(all(1 <= len(r) <= 3 and all(k["reasons"][i] for i in r) for r in reasons), "lookup: reasons")
+    for name, neighborhood, lat, lon, block, low, high in k["streets"]:
+        need(name and k["neighborhoods"][neighborhood] is not None and k["blocks"][block] and in_san_diego(lat, lon) and 0 <= low <= high, f"lookup: {name}")
 
 
 def main():
@@ -68,20 +79,13 @@ def main():
         need(d["area_id"] in area_ids, f"{d['id']}: unknown area_id")
         need(in_san_diego(d["lat"], d["lon"]), f"{d['id']}: outside San Diego")
 
-    k = load("lookup.json")
-    need(k["storms"] == [s["id"] for s in meta["storms"]] and set(k["severities"]) == severity_ids and set(k["confidences"]) == LEVELS, "lookup: storms, severities or confidences")
-    for area_id, confidence, severity, score, reasons in k["blocks"]:
-        need(area_id in area_ids, f"lookup: unknown area {area_id}")
-        need(k["confidences"][confidence] and k["severities"][severity], "lookup: confidence or severity")
-        need(len(score) == len(reasons) == len(storm_ids) and all(0 <= s <= 100 for s in score), "lookup: scores")
-        need(all(1 <= len(r) <= 3 and all(k["reasons"][i] for i in r) for r in reasons), "lookup: reasons")
-    for name, neighborhood, lat, lon, block, low, high in k["streets"]:
-        need(name and k["neighborhoods"][neighborhood] is not None and k["blocks"][block] and in_san_diego(lat, lon) and 0 <= low <= high, f"lookup: {name}")
+    for k in map(load, ("lookup.json", "lookup-county.json")):
+        check_lookup(k, meta, area_ids, storm_ids, severity_ids)
 
     for row in results:
         need(RESULT <= row.keys(), f"results row is missing {RESULT - row.keys()}")
 
-    print(f"site-data ok: {meta['status']}, {len(areas)} areas, {len(streets)} streets, {len(drains)} drains, {len(k['streets'])} searchable streets, {len(results)} results")
+    print(f"site-data ok: {meta['status']}, {len(areas)} areas, {len(streets)} streets, {len(drains)} drains, {len(results)} results")
 
 
 if __name__ == "__main__":

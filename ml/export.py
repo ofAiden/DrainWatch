@@ -9,12 +9,15 @@ import numpy as np
 import pandas as pd
 from shapely import STRtree, from_geojson, points
 
+import county
 import depth
 from download import BLOCK, HOUSE_NUMBERS, RAW
 from sandiego import GROUPS, MODEL_FEATURES, STORM_MM, add_history, blocks_of, count, fit, levels, load, predict, season_rows
 
 SITE = RAW.parent.parent / "site-data"
 AREA = 4  # blocks across, so an area is about 500 m
+WIDE = 8  # outside the City
+COUNTY_REASON = "This is for the neighborhood, from past floods: we have no City flood reports for this street"
 MAX_STREETS, MAX_DRAINS = 3000, 2000
 HIGH, MEDIUM = 90, 70  # of 100, across every block in every storm size
 LABELS = {"light": "Light rain", "moderate": "Moderate storm", "heavy": "Heavy storm"}
@@ -31,7 +34,8 @@ CAVEATS = [
     "Severity is learned from one storm, January 2024, using water depths FEMA recorded in homes, and is given for census neighborhoods (block groups), not single streets. Where FEMA measured deep water we use that; elsewhere we estimate it from our rating and FEMA flood zones. Tested on other neighborhoods, the estimates did no better than FEMA flood zones alone, and they have not been tested on a second storm. It is for heavy storms only; for lighter storms we show deep water as unlikely. We found no public measurements of street flood depth.",
     "Confidence reflects how many past reports a place has, not how often its rating has proved right.",
     "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing; a drain's own cleaning history did better. Drains on the same block share a score, and those the City cleaned more often come first.",
-    "Storm choices assume the same rain across the whole city. Real storms are uneven.",
+    "Outside the City of San Diego, and on some private and military roads inside it, ratings are for the neighborhood, not the street. They come from flood insurance claims, homes FEMA found flooded in January 2024, and floods the National Weather Service logged. A neighborhood with no records may still flood, and their high, medium and low assume these places flood about as often as the City does.",
+    "Storm choices assume the same rain everywhere. Real storms are uneven.",
     "Floodless is not a flood warning. Check weather.gov for warnings.",
 ]
 
@@ -126,8 +130,8 @@ def road(text):
 
 
 def house_numbers(d):
-    """Lowest and highest house number on each street segment, 0 and 0 where the City lists none that make sense."""
-    n = d[HOUSE_NUMBERS].apply(pd.to_numeric, errors="coerce")
+    """Lowest and highest house number on each street segment, 0 and 0 where none listed makes sense."""
+    n = d.apply(pd.to_numeric, errors="coerce")
     n = n.where((n >= 1) & (n <= 99000))
     low, high = n.min(axis=1), n.max(axis=1)
     known = (high - low).between(0, 1000)
@@ -137,7 +141,7 @@ def house_numbers(d):
 def load_streets():
     d = pd.read_csv(RAW / "sd_streets.csv").fillna("")
     line = [max(getattr(g, "geoms", [g]), key=lambda part: part.length) for g in from_geojson(d.geometry.values)]
-    low, high = house_numbers(d)
+    low, high = house_numbers(d[HOUSE_NUMBERS])
     return pd.DataFrame({"id": "street-" + d.objectid.astype(str), "street": d.rd20full.map(road), "start": d.xstrt1.map(road), "to": d.xstrt2.map(road), "low": low, "high": high,
                          "neighborhood": d.cpname.map(tidy), "line": line, "mid": [g.interpolate(0.5, normalized=True) for g in line]})
 
@@ -168,6 +172,62 @@ def lookup(streets, blocks, area_id):
     out_streets = [[name(t), hoods.index(t.neighborhood), round(t.mid.y, 5), round(t.mid.x, 5), numbers[t.block], t.low, t.high] for t in streets.itertuples()]
     return {"storms": list(STORM_MM), "levels": {"high": HIGH, "medium": MEDIUM}, "confidences": CONFIDENCE, "severities": [s["id"] for s in SEVERITY],
             "neighborhoods": hoods, "reasons": list(texts), "blocks": out_blocks, "streets": out_streets}
+
+
+def rest_of_county(city_areas, city_score, learned):
+    """Areas and searchable streets for every road the City's ratings don't cover."""
+    roads = county.load_roads()
+    b = county.load_blocks(roads)
+    b = b[[(r // AREA, c // AREA) not in city_areas for r, c in b.index]]
+
+    # give a block the score that the City's areas have at the same standing
+    score = pd.DataFrame({s: np.quantile(city_score[s], b.rating).round().astype(int) for s in STORM_MM}, b.index)
+    score.loc[b.flood_zone, "heavy"] = score.heavy.clip(lower=MEDIUM)  # never call a FEMA high-risk zone low in a heavy storm
+    zoned = b.assign(flood_zone=b.flood_zone.astype(float), pond_in=0)
+    b["deep"] = b.geoid.map(depth.severities(learned, depth.features(zoned), depth.block_groups(zoned))).fillna("minor")
+
+    def item(place, score):
+        why = []
+        if place.records:
+            why.append(f"{plural(place.records, 'flood insurance claim or FEMA flood record', 'flood insurance claims and FEMA flood records')} in this census neighborhood since {county.SINCE}")
+        if place.logged:
+            why.append(f"The National Weather Service logged flooding within 2 km {'once' if place.logged == 1 else f'{int(place.logged)} times'} since 2018")
+        if place.flood_zone:
+            why.insert(0, "In a FEMA high-risk flood zone")
+        why = why or ["No floods on record nearby, which doesn't mean it's safe"]
+        return {"confidence": "low", "by_storm": {s: {"score": int(score[s]), "priority": level(score[s]), "severity": place.deep if s == "heavy" else "minor",
+                                                      "reasons": why[:2] + [COUNTY_REASON]} for s in STORM_MM},
+                "facts": dict.fromkeys(("reports_12mo", "reports_total", "tree_count", "elevation_m", "debris_score", "photo_url"))}
+
+    # 1 km squares, or 500 m beside the City's own squares so that none overlap
+    beside = {(r * AREA // WIDE, c * AREA // WIDE) for r, c in city_areas}
+    box = {}
+
+    def area_id(block):
+        size = AREA if (block[0] // WIDE, block[1] // WIDE) in beside else WIDE
+        r, c = block[0] // size, block[1] // size
+        key = f"area-{r}-{c}" if size == AREA else f"area-wide-{r}-{c}"
+        box[key] = [round(x * size * BLOCK, 5) for x in (c, r, c + 1, r + 1)]
+        return key
+
+    most = lambda v: v.mode()[0]
+    key = [area_id(block) for block in b.index]
+    g = b.groupby(key)
+    areas = g.agg(place=("place", most), deep=("deep", most), flood_zone=("flood_zone", most), records=("records", "max"), logged=("logged", "max"))
+    area_score = score.groupby(key).mean().round()
+    number, out_areas = {}, []
+    for k, place in areas.iterrows():
+        hood = "Elsewhere in San Diego" if place.place == county.CITY else place.place
+        number[hood] = number.get(hood, 0) + 1
+        out_areas.append({"id": k, "name": f"{hood} {number[hood]}", "neighborhood": hood, "bbox": box[k], **item(place, area_score.loc[k])})
+
+    roads["street"] = roads.rd30full.fillna("").map(road)
+    roads["block"] = list(blocks_of([m.y for m in roads.mid], [m.x for m in roads.mid]))
+    roads["low"], roads["high"] = house_numbers(roads[["abloaddr", "abhiaddr"]])
+    d = roads[roads.block.isin(set(b.index)) & ~roads.street.str.match(r"(?:Private|Unnamed|Alley)\b|$")]
+    d = d.groupby(["street", "place", "block"], as_index=False, sort=False).agg(mid=("mid", "first"), low=("low", lambda n: min([v for v in n if v], default=0)), high=("high", "max"))
+    d = d.rename(columns={"place": "neighborhood"}).assign(start="", to="")
+    return out_areas, lookup(d, lambda block: item(b.loc[block], score.loc[block]), area_id)
 
 
 def main():
@@ -210,6 +270,9 @@ def main():
                           "bbox": [round(w, 5), round(s, 5), round(w + AREA * BLOCK, 5), round(s + AREA * BLOCK, 5)],
                           **entry(place, area_score.loc[k], area_rates.loc[k], area_added, area_deep[k])})
 
+    more_areas, county_lookup = rest_of_county(set(neighborhood.index), area_score, learned)
+    out_areas += more_areas
+
     # streets and drains, the riskiest blocks first
     overall = (rates / rates.mean()).mean(axis=1)
     streets = streets[streets.block.isin(now.index) & ~streets.street.isin(["", "Alley"])]
@@ -233,12 +296,14 @@ def main():
     results = [r for r in json.loads((RAW / "sd_results.json").read_text())
                if r["test"].endswith("all storms") or r["model"] in ("Floodless", "Counting past flood reports nearby")]
     results += [r for r in json.loads((RAW / "sd_checks.json").read_text()) if r["model"] not in ("Reporting habits alone", "Floodless, ties broken by cleaning history")]
+    results += json.loads((RAW / "county_checks.json").read_text())
     meta = {"status": "model", "generated": f"{pd.Timestamp.today():%Y-%m-%d}", "city": "San Diego", "center": [32.76, -117.13],
             "storms": [{"id": s, "label": LABELS[s], "rain_mm_24h": mm} for s, mm in STORM_MM.items()],
             "severity_levels": SEVERITY, "caveats": CAVEATS}
-    for file, value in (("meta", meta), ("areas", out_areas), ("streets", out_streets), ("drains", out_drains), ("results", results), ("lookup", out_lookup)):
+    for file, value in (("meta", meta), ("areas", out_areas), ("streets", out_streets), ("drains", out_drains), ("results", results), ("lookup", out_lookup), ("lookup-county", county_lookup)):
         (SITE / f"{file}.json").write_text(json.dumps(value, separators=(",", ":"), allow_nan=False) + "\n")
-    print("lookup", len(out_lookup["streets"]), "streets in", len(out_lookup["blocks"]), "blocks")
+    for k in (out_lookup, county_lookup):
+        print("lookup", len(k["streets"]), "streets in", len(k["blocks"]), "blocks")
     for file, items in (("areas", out_areas), ("streets", out_streets), ("drains", out_drains)):
         print(file, len(items), {s: {k: int(v) for k, v in pd.Series([i["by_storm"][s]["priority"] for i in items]).value_counts().items()} for s in STORM_MM},
               "heavy severity", pd.Series([i["by_storm"]["heavy"]["severity"] for i in items]).value_counts().to_dict())

@@ -22,8 +22,10 @@ FEMA_ZONES = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServe
 SD_HOSTED = "https://webmaps.sandiego.gov/arcgis/rest/services/Hosted/{}/FeatureServer/0/query"
 BLOCK_GROUPS = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Tracts_Blocks/MapServer/11/query"
 FEMA_HOMES = "https://www.fema.gov/api/open/v2/IndividualsAndHouseholdsProgramValidRegistrations"
+FLOOD_CLAIMS = "https://www.fema.gov/api/open/v3/NfipClaims"
 NWS_REPORTS = "https://mesonet.agron.iastate.edu/geojson/lsr.php"
-SD_BOX = "-117.3,32.5,-116.9,33.12"
+COUNTY_LAYER = "https://geo.sandag.org/server/rest/services/Hosted/{}/FeatureServer/0/query"
+COUNTY_BOX = "-117.65,32.5,-116.05,33.52"
 BLOCK = 0.00125  # degrees; about 125 m
 
 
@@ -137,7 +139,7 @@ def sd_flood_zones():
     """FEMA high-risk flood zones, one GeoJSON shape per row."""
     parts, offset = [], 0
     while True:
-        page = get(FEMA_ZONES, geometry=SD_BOX, geometryType="esriGeometryEnvelope", inSR=4326, outSR=4326,
+        page = get(FEMA_ZONES, geometry=COUNTY_BOX, geometryType="esriGeometryEnvelope", inSR=4326, outSR=4326,
                    spatialRel="esriSpatialRelIntersects", where="SFHA_TF='T'", outFields="FLD_ZONE", maxAllowableOffset=0.00005,
                    resultOffset=offset, resultRecordCount=200, f="geojson").json()["features"]
         parts += [json.dumps(f["geometry"]) for f in page if f.get("geometry")]
@@ -155,17 +157,30 @@ def sd_streets():
                           "geometry": json.dumps(f["geometry"])} for f in features])
 
 
-def map_layer(url, where="1=1", geometry=False):
+def map_layer(url, where="1=1", geometry=False, fields="*", page_size=500):
     """Every record in a public map layer."""
     out = []
     while True:
-        page = get(url, where=where, outFields="*", outSR=4326, returnGeometry=str(geometry).lower(), resultOffset=len(out),
-                   resultRecordCount=500, f="geojson").json()
+        page = get(url, where=where, outFields=fields, outSR=4326, returnGeometry=str(geometry).lower(), resultOffset=len(out),
+                   resultRecordCount=page_size, f="geojson").json()
         if "features" not in page:
             raise RuntimeError(page)
         if not page["features"]:
             return pd.DataFrame([{**f["properties"], "geometry": json.dumps(f.get("geometry"))} for f in out])
         out += page["features"]
+
+
+def county_roads():
+    """Every road in San Diego County that people live on or drive to, without freeways, ramps, alleys, paths and unbuilt streets."""
+    d = map_layer(COUNTY_LAYER.format("Roads_All"), "funclass NOT IN ('1','F','R','A','B','P','T','W')", True, "objectid,rd30full,ljurisdic,abloaddr,abhiaddr", 2000)
+    return d[d.geometry != "null"]
+
+
+def county_places():
+    """Cities and, outside them, community planning areas, one GeoJSON shape per row."""
+    city = map_layer(COUNTY_LAYER.format("Municipal_Boundaries"), "code <> 'CN'", True, "name", 50)
+    other = map_layer(COUNTY_LAYER.format("Community_Plan_CN"), geometry=True, fields="cpaname,subregplan", page_size=50)
+    return pd.concat([city, other.assign(name=other.cpaname)])
 
 
 def sd_inspections():
@@ -199,6 +214,17 @@ def fema_homes():
         out += page
         if len(page) < 1000:
             return pd.DataFrame(out).rename(columns={"censusGeoid": "geoid", "waterLevel": "water_in", "floodDamage": "flooded", "inspnReturned": "inspected"})
+
+
+def flood_claims():
+    """When and in which census block group flood insurance claims were made in San Diego County, since 1978."""
+    out = []
+    while True:
+        page = get(FLOOD_CLAIMS, **{"$filter": "countyCode eq '06073'", "$select": "censusGeoid,dateOfLoss", "$top": 1000, "$skip": len(out)}).json()["NfipClaims"]
+        out += page
+        if len(page) < 1000:
+            d = pd.DataFrame(out)
+            return pd.DataFrame({"geoid": d.censusGeoid, "lost": d.dateOfLoss.str[:10]}).dropna()
 
 
 def nws_reports():
@@ -248,8 +274,8 @@ def sd_reports():
 def main():
     RAW.mkdir(exist_ok=True)
     failed = []
-    for job in (floodnet_flagged, floodnet_days, floodnet_sensors, nyc_basins, sd_drains, sd_pipes, sd_flood_zones, sd_streets, sd_inspections, sd_flood_roads,
-                sd_block_groups, fema_homes, nws_reports, sd_reports,
+    for job in (floodnet_flagged, floodnet_days, floodnet_sensors, nyc_basins, sd_drains, sd_pipes, sd_flood_zones, sd_streets, county_roads, county_places, sd_inspections, sd_flood_roads,
+                sd_block_groups, fema_homes, flood_claims, nws_reports, sd_reports,
                 sd_report_counts, nyc_311):
         path = RAW / f"{job.__name__}.csv"
         if path.exists():

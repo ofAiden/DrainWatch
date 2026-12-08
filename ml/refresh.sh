@@ -5,7 +5,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
-FRESH=(sd_reports sd_report_counts nws_reports)
 echo "== $(date '+%Y-%m-%d %H:%M')"
 
 # never sweep up work in progress
@@ -15,14 +14,21 @@ git fetch -q origin main
 [ -z "$(git rev-list origin/main..HEAD)" ] || { echo "skipped: local commits not pushed yet"; exit 0; }
 git merge -q --ff-only origin/main
 
-# download.py skips files it has, so set the old ones aside and put them back if a download fails
-for f in "${FRESH[@]}"; do mv "ml/raw/$f.csv" "ml/raw/$f.old"; done
-restore() { for f in "${FRESH[@]}"; do [ -f "ml/raw/$f.csv" ] || mv "ml/raw/$f.old" "ml/raw/$f.csv"; done; }
+# download.py skips files it has, so set the old ones aside, and put them back if anything fails.
+# Get It Done files from before last year no longer change, so they stay.
+FRESH=(sd_reports.csv sd_report_counts.csv nws_reports.csv)
+for name in "closed_$(date +%Y)" "closed_$(($(date +%Y) - 1))" open; do FRESH+=("get_it_done/${name}_water.csv" "get_it_done/${name}_other.csv"); done
+OLD=ml/raw/previous
+mkdir -p $OLD/get_it_done
+for f in "${FRESH[@]}"; do [ ! -f "ml/raw/$f" ] || mv "ml/raw/$f" "$OLD/$f"; done
+restore() {
+  for f in "${FRESH[@]}"; do [ -f "ml/raw/$f" ] || [ ! -f "$OLD/$f" ] || mv "$OLD/$f" "ml/raw/$f"; done
+  git checkout -q -- site-data  # the tree was clean at the start, so this only drops a half-made export
+}
 trap restore EXIT
 $PY ml/download.py | grep -v "already here"
 $PY -W ignore ml/export.py
 $PY contract/check.py
-for f in "${FRESH[@]}"; do rm -f "ml/raw/$f.old"; done
 
 git add site-data
 git diff --cached --quiet && { echo "no change"; exit 0; }

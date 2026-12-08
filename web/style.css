@@ -42,11 +42,47 @@ ul.choices button{text-align:left}
 .alert{margin:0;padding:8px 16px;background:#b3261e;font-weight:600}
 .alert a{color:#fff}
 
+
+/* Glass style for every page */
+body:not(.mapapp){min-height:100vh;background:
+  radial-gradient(1200px 600px at 10% -10%,#cfe3f7 0%,transparent 60%),
+  radial-gradient(900px 500px at 110% 10%,#d9ecef 0%,transparent 55%),
+  linear-gradient(180deg,#eef3f8,#f6f4ef);background-attachment:fixed;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body:not(.mapapp) header.site{position:sticky;top:12px;z-index:1001;width:fit-content;max-width:calc(100% - 24px);margin:12px auto 0;
+  flex-wrap:nowrap;gap:6px;padding:5px;border-radius:999px;color:#1d1d1f;
+  background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.38));
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-rim),var(--glass-drop)}
+body:not(.mapapp) header.site .brand{color:#0b2540;font-size:1rem;padding:7px 12px 7px 14px;white-space:nowrap}
+body:not(.mapapp) header.site nav{flex-wrap:nowrap;gap:2px;overflow-x:auto;scrollbar-width:none}
+body:not(.mapapp) header.site nav a{color:#24364a;font-size:.88rem;font-weight:500;padding:7px 13px;border-radius:999px;border:0;white-space:nowrap}
+body:not(.mapapp) header.site nav a:hover{background:rgba(255,255,255,.5)}
+body:not(.mapapp) header.site nav a[aria-current=page]{color:#fff;background:rgba(11,37,64,.82);border:0}
+#demo-slot:empty{display:none}
+body:not(.mapapp) .notice{max-width:1276px;margin:12px max(12px,calc((100% - 1276px)/2)) 0;border:0;border-radius:14px;background:rgba(255,248,225,.75);
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-rim)}
+body:not(.mapapp) main{padding:20px 16px}
+body:not(.mapapp) main > h1{letter-spacing:-.02em}
+.panel,body:not(.mapapp) table{background:linear-gradient(180deg,var(--glass-strong),var(--glass));border:0;border-radius:20px;
+  backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--glass-rim),var(--glass-drop)}
+.panel{padding:16px}
+body:not(.mapapp) table{border-collapse:separate;border-spacing:0;overflow:hidden}
+body:not(.mapapp) th,body:not(.mapapp) td{border:0;border-bottom:1px solid rgba(0,0,0,.06)}
+body:not(.mapapp) th{background:rgba(255,255,255,.4)}
+body:not(.mapapp) .map{border:0;border-radius:20px;box-shadow:var(--glass-drop)}
+body:not(.mapapp) input,body:not(.mapapp) select{border:0;border-radius:999px;padding:8px 14px;background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 1px 2px rgba(0,0,0,.06)}
+body:not(.mapapp) button{border:0;border-radius:999px;padding:8px 16px;font-weight:600;
+  background:linear-gradient(180deg,rgba(40,140,255,.92),rgba(0,110,240,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 12px rgba(0,110,240,.25)}
+body:not(.mapapp) button.secondary{color:#0b57d0;background:linear-gradient(180deg,var(--glass-strong),var(--glass));box-shadow:var(--glass-rim),0 2px 8px rgba(0,0,0,.08)}
+body:not(.mapapp) ul.choices button{background:none;box-shadow:none;color:#0b57d0;padding:4px 0}
+@media (max-width:700px){body:not(.mapapp) header.site .brand{display:none}body:not(.mapapp) header.site nav a{font-size:.82rem;padding:7px 11px}}
+@media print{body:not(.mapapp){background:#fff}body:not(.mapapp) header.site{box-shadow:none;position:static}}
+
 /* Map page: full-screen map with floating panels */
 body.mapapp{height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#e9e6df;
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 /* Liquid glass: translucent, blurred, with a bright rim and soft inner shine */
-.mapapp{--glass:rgba(255,255,255,.58);--glass-strong:rgba(255,255,255,.74);
+.mapapp,:root{--glass:rgba(255,255,255,.58);--glass-strong:rgba(255,255,255,.74);
   --glass-rim:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25),inset 0 0 0 1px rgba(255,255,255,.35);
   --glass-drop:0 8px 32px rgba(15,30,50,.18),0 1px 3px rgba(15,30,50,.12);--glass-blur:saturate(190%) blur(22px)}
 body.mapapp header.site{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:1001;max-width:calc(100% - 28px);

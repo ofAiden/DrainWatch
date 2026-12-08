@@ -148,7 +148,7 @@ class Net:
 
 def terrain_pictures(places):
     """Two 32 x 32 elevation pictures around each place, a close one and a wide one, relative to the place itself."""
-    path = RAW / "sd_pictures.npy"
+    path = RAW / f"sd_pictures_{len(places)}.npy"
     if not path.exists():
         out = np.zeros((len(places), 2, 32, 32), "float32")
         x, y = tile_xy(places.lat.to_numpy(), places.lon.to_numpy())

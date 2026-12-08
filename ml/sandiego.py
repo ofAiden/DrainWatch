@@ -17,7 +17,7 @@ from sklearn.model_selection import GroupKFold
 from xgboost import XGBRegressor
 
 from download import BLOCK, RAW
-from features import daily_rain, landcover, ponding, terrain
+from features import GRID_STEP, daily_rain, landcover, local_cells, local_rain, ponding, terrain
 
 FIRST_SEASON = 2019  # a season is named for the year it starts; flood reports begin in 2018
 FINAL_SEASONS = (2025, 2026)  # every design choice was made on 2022 to 2024, so these are the test
@@ -60,10 +60,24 @@ def load_inlets():
     return pd.concat([d[["objectid", "loc_desc", "cpcode", "lat", "lon"]], pd.read_csv(cache)], axis=1)
 
 
+def street_points():
+    """Points about every 50 m along every City street and alley, with the lay of the land at each."""
+    cache = RAW / "sd_street_points.csv"
+    if not cache.exists():
+        lines = [part for g in shapely.from_geojson(pd.read_csv(RAW / "sd_streets.csv").geometry.values) for part in getattr(g, "geoms", [g])]
+        at = np.array([line.interpolate((i + 0.5) / n, normalized=True).coords[0] for line in lines for n in [max(1, int(np.ceil(line.length / 0.0005)))] for i in range(n)])
+        at = at[(at[:, 1] > 32.5) & (at[:, 1] < 33.15) & (at[:, 0] > -117.35) & (at[:, 0] < -116.9)]
+        lat, lon = at[:, 1], at[:, 0]
+        pd.concat([pd.DataFrame({"lat": lat, "lon": lon}), terrain(lat, lon), landcover(lat, lon)], axis=1).assign(
+            pond_in=ponding(lat, lon, [POND_RAIN_MM])[:, 0]).to_csv(cache, index=False)
+    return pd.read_csv(cache)
+
+
 def load_places(inlets):
-    """One row per block with at least one inlet, with everything that does not change over time."""
-    b = inlets.groupby(levels(blocks_of(inlets.lat, inlets.lon))).agg(
-        lat=("lat", "mean"), lon=("lon", "mean"), drains=("lat", "size"), elevation_m=("elevation_m", "min"), pond_in=("pond_in", "max"),
+    """One row per block with a street or a storm drain, with everything that does not change over time."""
+    points = pd.concat([street_points(), inlets.assign(drain=1)])
+    b = points.groupby(levels(blocks_of(points.lat, points.lon))).agg(
+        lat=("lat", "mean"), lon=("lon", "mean"), drains=("drain", "sum"), elevation_m=("elevation_m", "min"), pond_in=("pond_in", "max"),
         sink_depth=("sink_depth", "max"), log_upstream=("log_upstream", "max"), rel_150m=("rel_150m", "min"),
         rel_500m=("rel_500m", "min"), slope=("slope", "mean"), impervious=("impervious", "mean"), canopy=("canopy", "mean"))
     zone = shapely.union_all([shapely.from_geojson(g).buffer(0) for g in pd.read_csv(RAW / "sd_flood_zones.csv").geometry])
@@ -78,8 +92,14 @@ def load_places(inlets):
     return b.assign(pipes=b.pipes.fillna(0))
 
 
-def rain_cells(lat, lon):
-    return list(zip((np.round(np.asarray(lat) * 8) / 8).tolist(), (np.round(np.asarray(lon) * 8) / 8).tolist()))
+def load_rain(end):
+    """Daily rain in mm, one column per 1 km square. Where NOAA's 1 km record is blank, uses radar rain for the 14 km square around it."""
+    local = local_rain()
+    index = pd.date_range(RAIN_START, end)
+    lat, lon = 20 + (1498 + local.columns // 58) * GRID_STEP, -130 + (1516 + local.columns % 58) * GRID_STEP
+    wide = pd.DataFrame({c: daily_rain(*c, RAIN_START, f"{end:%Y-%m-%d}").reindex(index) for c in set(zip(np.round(lat * 8) / 8, np.round(lon * 8) / 8))})
+    wide = wide[list(zip(np.round(lat * 8) / 8, np.round(lon * 8) / 8))].set_axis(local.columns, axis=1)
+    return local.reindex(index).fillna(wide)
 
 
 def load_reports(end):
@@ -87,10 +107,11 @@ def load_reports(end):
     r = pd.read_csv(RAW / "sd_reports.csv", parse_dates=["date_requested"]).dropna(subset=["lat", "lng"])
     r = r[r.service_request_parent_id.isna() & r.lat.between(32.5, 33.15) & r.lng.between(-117.35, -116.9)].reset_index(drop=True)
     r["day"] = r.date_requested.dt.normalize()
-    r["flood"] = (r.service_name == "Street Flooded") | ((r.service_name == "ROW Maintenance") & (r.service_name_detail == "FLOODED"))
-    r["cell"] = rain_cells(r.lat, r.lng)
-    rain = {c: daily_rain(*c, RAIN_START, end) for c in r.cell.unique()}
-    r["rain_mm"] = [np.nanmax([rain[c].get(d, np.nan), rain[c].get(d - pd.Timedelta(days=1), np.nan), -1]) for c, d in zip(r.cell, r.day)]
+    r["flood"] = (r.service_name == "Street Flooded") | ((r.service_name == "ROW Maintenance") & (r.service_name_detail == "FLOODED")) | r.says_flood
+    rain = load_rain(end)
+    wettest = np.fmax(rain.values, rain.shift().values)
+    row = rain.index.get_indexer(r.day)
+    r["rain_mm"] = np.where(row >= 0, np.nan_to_num(wettest[row, local_cells(r.lat, r.lng)], nan=-1), -1)
     return r, rain
 
 
@@ -130,17 +151,17 @@ def add_history(places, reports, as_of):
 
 def season_rows(places, reports, rain, end):
     """One row per block, season and storm size: how many such days there were, and on how many flooding was reported."""
-    cells, out = rain_cells(places.lat, places.lon), []
+    cells, out = local_cells(places.lat, places.lon), []
     for season in range(FIRST_SEASON, end.year - (end.month < 7) + 1):
         start = pd.Timestamp(f"{season}-07-01")
         stop = min(pd.Timestamp(f"{season + 1}-07-01"), end)
         known = add_history(places, reports, start)
         after = reports[reports.flood & (reports.date_requested >= start) & (reports.date_requested < stop)]
         for storm, (low, high) in STORMS.items():
-            days = {c: int(((s >= low) & (s < high) & (s.index >= start) & (s.index < stop)).sum()) for c, s in rain.items()}
+            days = (rain[start:stop - pd.Timedelta(days=1)].values >= low).sum(0) - (rain[start:stop - pd.Timedelta(days=1)].values >= high).sum(0)
             hit = after[(after.rain_mm >= low) & (after.rain_mm < high)]
             hit = hit.assign(block=blocks_of(hit.lat, hit.lng)).drop_duplicates(["block", "day"])
-            out.append(known.assign(season=season, storm=storm, storm_mm=STORM_MM[storm], days=[days.get(c, 0) for c in cells], floods=count(places, hit)))
+            out.append(known.assign(season=season, storm=storm, storm_mm=STORM_MM[storm], days=days[cells], floods=count(places, hit)))
     rows = pd.concat(out)
     return rows[rows.days > 0]
 
@@ -226,7 +247,7 @@ def load():
     end = pd.Timestamp(pd.read_csv(RAW / "sd_reports.csv", usecols=["date_requested"]).date_requested.max()).normalize()
     inlets = load_inlets()
     places = load_places(inlets)
-    reports, rain = load_reports(f"{end:%Y-%m-%d}")
+    reports, rain = load_reports(end)
     return inlets, places, reports, rain, end
 
 

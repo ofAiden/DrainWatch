@@ -19,6 +19,8 @@ ZOOM, TILE = 14, 256
 TILE_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{}/{}/{}.png"
 WMS = "https://www.mrlc.gov/geoserver/mrlc_display/wms"
 LAND_LAYERS = {"impervious": "NLCD_2021_Impervious_L48", "canopy": "nlcd_tcc_conus_2021_v2021-4"}
+LOCAL_RAIN_URL = "https://noaa-nws-aorc-v1-1-1km.s3.amazonaws.com/{}.zarr/APCP_surface/{}"
+LOCAL_YEARS = range(2018, 2026)  # NOAA had not published 2026 by December 2026
 RAIN_URL = "https://mesonet.agron.iastate.edu/iemre/multiday/{}/{}/{}/{}/json"
 EARTH_M = 6371000
 TERRAIN = ["rel_150m", "rel_500m", "slope", "sink_depth", "log_upstream"]
@@ -211,6 +213,52 @@ def daily_rain(lat, lon, start, end):
         pd.DataFrame(parts)[["date", "mrms_precip_in"]].to_csv(path, index=False)
     rain = pd.read_csv(path, parse_dates=["date"]).drop_duplicates("date").set_index("date").mrms_precip_in * 25.4
     return rain.sort_index()
+
+
+GRID_STEP, GRID_ROWS, GRID_COLS = 0.008333, slice(1498, 1580), slice(1516, 1574)  # San Diego on NOAA's grid, which starts at 20 N, 130 W
+
+
+def local_cells(lat, lon):
+    """The 1 km rain square each place is in, as one number."""
+    row = np.round((np.asarray(lat) - 20) / GRID_STEP).astype(int) - GRID_ROWS.start
+    col = np.round((np.asarray(lon) + 130) / GRID_STEP).astype(int) - GRID_COLS.start
+    rows, cols = GRID_ROWS.stop - GRID_ROWS.start, GRID_COLS.stop - GRID_COLS.start
+    return np.clip(row, 0, rows - 1) * cols + np.clip(col, 0, cols - 1)
+
+
+def local_chunk(args):
+    """One file of hourly rain: 144 hours, 128 rows, 256 columns, in tenths of a millimetre."""
+    import zstandard
+    year, t, i, j = args
+    for tries in range(6):  # a transfer is sometimes cut short
+        try:
+            data = zstandard.ZstdDecompressor().decompress(get(LOCAL_RAIN_URL.format(year, f"{t}.{i}.{j}")).content, max_output_size=144 * 128 * 256 * 2)
+            return np.frombuffer(data, "<i2").reshape(144, 128, 256)
+        except (zstandard.ZstdError, ValueError):
+            if tries == 5:
+                raise
+
+
+def local_rain():
+    """Daily rain in mm on NOAA's 1 km grid: one row per day, one column per square. Squares over the sea are blank."""
+    path = RAW / "rain_1km.npz"
+    if not path.exists():
+        parts = []
+        for year in LOCAL_YEARS:
+            hours = int((pd.Timestamp(f"{year + 1}-01-01") - pd.Timestamp(f"{year}-01-01")).days * 24)
+            jobs = [(year, t, i, j) for t in range(-(-hours // 144)) for i in (11, 12) for j in (5, 6)]
+            full = np.empty((-(-hours // 144) * 144, 256, 512), "<i2")
+            with ThreadPoolExecutor(12) as pool:
+                for (_, t, i, j), data in zip(jobs, pool.map(local_chunk, jobs)):
+                    full[t * 144:(t + 1) * 144, (i - 11) * 128:(i - 10) * 128, (j - 5) * 256:(j - 4) * 256] = data
+            here = full[:hours, GRID_ROWS.start - 1408:GRID_ROWS.stop - 1408, GRID_COLS.start - 1280:GRID_COLS.stop - 1280].reshape(hours, -1)
+            # each value is the hour that ended then, in UTC; Pacific standard time is 8 hours behind
+            local = pd.date_range(f"{year}-01-01", periods=hours, freq="h") - pd.Timedelta(hours=9)
+            parts.append(pd.DataFrame(np.where(here < 0, np.nan, here / 10).astype("float32"), local.normalize()).groupby(level=0).sum(min_count=1))
+        days = pd.concat(parts).groupby(level=0).sum(min_count=1).iloc[1:-1]  # the first and last days are incomplete
+        np.savez_compressed(path, days=days.index.values.astype("datetime64[D]"), rain=days.values)
+    saved = np.load(path)
+    return pd.DataFrame(saved["rain"], pd.DatetimeIndex(saved["days"]).as_unit("ns"))
 
 
 # ---- nearby points ----

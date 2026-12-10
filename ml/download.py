@@ -135,11 +135,11 @@ def sd_pipes():
         offset += len(page["features"])
 
 
-def sd_flood_zones():
+def sd_flood_zones(box=COUNTY_BOX):
     """FEMA high-risk flood zones, one GeoJSON shape per row."""
     parts, offset = [], 0
     while True:
-        page = get(FEMA_ZONES, geometry=COUNTY_BOX, geometryType="esriGeometryEnvelope", inSR=4326, outSR=4326,
+        page = get(FEMA_ZONES, geometry=box, geometryType="esriGeometryEnvelope", inSR=4326, outSR=4326,
                    spatialRel="esriSpatialRelIntersects", where="SFHA_TF='T'", outFields="FLD_ZONE", maxAllowableOffset=0.00005,
                    resultOffset=offset, resultRecordCount=200, f="geojson").json()["features"]
         parts += [json.dumps(f["geometry"]) for f in page if f.get("geometry")]

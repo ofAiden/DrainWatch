@@ -25,6 +25,7 @@ SEVERITY = [
     {"id": "minor", "label": "Deep water unlikely", "description": "In places like this, few homes got 4 inches of water or more in the January 2024 flood. Streets can still flood. Don't treat this as safe."},
     {"id": "moderate", "label": "Moderate", "description": "In a heavy storm, at least 1 in 100 homes here could get 4 inches of water or more. Learned from depths FEMA recorded in homes after the January 2024 flood."},
     {"id": "severe", "label": "Severe", "description": "In a heavy storm, at least 1 in 100 homes here could get a foot of water or more. Learned from depths FEMA recorded in homes after the January 2024 flood."},
+    {"id": "unknown", "label": "Not estimated here", "description": "Outside San Diego County we have no water depths from past floods to learn from. Streets can still flood."},
 ]
 CLEANED = {1: "City crews had to clean debris out of this drain in 2021-23", 2: "City crews had to clean debris out of this drain in both 2021-22 and 2022-23"}
 CONFIDENCE = ["low", "medium", "high"]
@@ -35,6 +36,7 @@ CAVEATS = [
     "Confidence reflects how many past reports a place has, not how often its rating has proved right.",
     "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing; a drain's own cleaning history did better. Drains on the same block share a score, and those the City cleaned more often come first.",
     "Outside the City of San Diego, and on some private and military roads inside it, ratings are for the neighborhood, not the street. They come from flood insurance claims, homes FEMA found flooded in January 2024, and floods the National Weather Service logged. A neighborhood with no records may still flood, and their high, medium and low assume these places flood about as often as the City does.",
+    "Elsewhere in the United States, ratings are for the neighborhood, from flood insurance claims and floods the National Weather Service logged, and deep water is not estimated. Their high, medium and low assume these places flood about as often as the City of San Diego does, which places with wetter weather don't.",
     "Storm choices assume the same rain everywhere. Real storms are uneven.",
     "Floodless is not a flood warning. Check weather.gov for warnings.",
 ]
@@ -297,6 +299,8 @@ def main():
                if r["test"].endswith("all storms") or r["model"] in ("Floodless", "Counting past flood reports nearby")]
     results += [r for r in json.loads((RAW / "sd_checks.json").read_text()) if r["model"] not in ("Reporting habits alone", "Floodless, ties broken by cleaning history")]
     results += json.loads((RAW / "county_checks.json").read_text())
+    # elsewhere in the US: the main test from each flood but San Diego's, which county_checks.json covers
+    results += [r for r in json.loads((RAW / "us_checks.json").read_text()) if "3 or more" in r["test"] and not r["test"].startswith("San Diego")]
     meta = {"status": "model", "generated": f"{pd.Timestamp.today():%Y-%m-%d}", "city": "San Diego", "center": [32.76, -117.13],
             "storms": [{"id": s, "label": LABELS[s], "rain_mm_24h": mm} for s, mm in STORM_MM.items()],
             "severity_levels": SEVERITY, "caveats": CAVEATS}

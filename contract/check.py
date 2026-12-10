@@ -1,5 +1,6 @@
 """Check that site-data/ matches the format in HANDOFF.md. Run: python3 contract/check.py"""
 import json
+import math
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "site-data"
@@ -45,6 +46,21 @@ def check_lookup(k, meta, area_ids, storm_ids, severity_ids):
         need(name and k["neighborhoods"][neighborhood] is not None and k["blocks"][block] and in_san_diego(lat, lon) and 0 <= low <= high, f"lookup: {name}")
 
 
+def check_tiles():
+    """site-data/us/<lat>_<lon>.json: 1 km squares for the rest of the United States."""
+    count = 0
+    for path in sorted((DATA / "us").glob("*.json")):
+        t = json.loads(path.read_text())
+        la, lo = map(int, path.stem.split("_"))
+        need(t["storms"] == ["light", "moderate", "heavy"] and t["cell"] > 0 and t["places"] and t["reasons"] and t["warning"], f"{path.name}: header")
+        for r, c, place, n, scores, levels, why in t["cells"]:
+            need(math.floor(r * t["cell"] + 1e-9) == la and math.floor(c * t["cell"] + 1e-9) == lo, f"{path.name}: square {r},{c} is outside the file's degree")
+            need(0 <= place < len(t["places"]) and n >= 1 and len(scores) == len(levels) == 3 and all(0 <= s <= 100 for s in scores), f"{path.name}: square {r},{c}")
+            need(set(levels) <= set("hmn") and 1 <= len(why) <= 3 and all(0 <= k < len(t["reasons"]) for k in why), f"{path.name}: square {r},{c}")
+        count += len(t["cells"])
+    return count
+
+
 def main():
     meta, areas, streets, drains, results = map(
         load, ("meta.json", "areas.json", "streets.json", "drains.json", "results.json"))
@@ -85,7 +101,7 @@ def main():
     for row in results:
         need(RESULT <= row.keys(), f"results row is missing {RESULT - row.keys()}")
 
-    print(f"site-data ok: {meta['status']}, {len(areas)} areas, {len(streets)} streets, {len(drains)} drains, {len(results)} results")
+    print(f"site-data ok: {meta['status']}, {len(areas)} areas, {len(streets)} streets, {len(drains)} drains, {len(results)} results, {check_tiles():,} US squares")
 
 
 if __name__ == "__main__":

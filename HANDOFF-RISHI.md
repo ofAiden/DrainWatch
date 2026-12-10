@@ -4,9 +4,9 @@ December 8, 2026. The demo is due December 21.
 
 Your eight earlier tasks are on the site. One new task is left. Start with `git pull --rebase origin main`, and edit only `web/` and `vision/`; [HANDOFF.md](HANDOFF.md) has the other rules and the data format.
 
-## Your task: let people find any street
+## Your task: let people find any street, and use the site anywhere in the US
 
-The map now covers all of San Diego County, with no changes needed from you. But search can only find the 3,000 City streets drawn on the map. We now rate about 98,000 street blocks: 30,081 in the City (`site-data/lookup.json`) and 67,757 in the rest of the county (`site-data/lookup-county.json`). I wrote and tested the page change as a patch. From the repo root, run:
+The map now covers all of San Diego County, with no changes needed from you. The rest of the United States is rated too, but the page can't show it until you apply the patch below. Also, search can only find the 3,000 City streets drawn on the map. We now rate about 98,000 street blocks: 30,081 in the City (`site-data/lookup.json`) and 67,757 in the rest of the county (`site-data/lookup-county.json`). I wrote and tested the page change as a patch. From the repo root, run:
 
 ```
 git apply --3way contract/street-search.patch
@@ -16,10 +16,13 @@ It changes three files:
 
 - `web/home.js`: search covers every rated street and understands full addresses, such as "3950 Ocean View Boulevard, San Diego, CA". Tapping the map or using your location finds the nearest of all those streets. It also fixes short result lists ending with the word "null".
   Tapping a spot with no road shows the nearest area.
-- `web/app.js`: exports `getJSON`, which the search needs, and draws the map faster.
-- `web/how.html`: updates the accuracy numbers, which are out of date, and explains the rest of the county.
+  Outside San Diego County, tapping or using your location loads that part of the US (see below) and shows a strong warning with the rating.
+- `web/app.js`: exports `getJSON`, which the search needs, draws the map faster, and adds the "Not enough history to rate" level.
+- `web/how.html`: updates the accuracy numbers, which are out of date, and explains the rest of the county and the US.
 
 The two files are about 2.3 MB to download, so the page loads them only when someone first searches, taps the map or uses their location. If they fail to load, search falls back to the streets on the map.
+
+The rest of the US is in `site-data/us/`, one file for each 1-degree square of the map (1,234 files, at most 418 KB, about 75 KB compressed). The page loads a file only when someone taps or locates there, or zooms in to city level. Search doesn't cover the rest of the US: there are no national street names in the data.
 
 **You're done when** these searches work at 390 and 1280 pixels wide, with no errors in the console:
 
@@ -30,6 +33,15 @@ The two files are about 2.3 MB to download, so the page loads them only when som
 | `276 Fourth Ave, Chula Vista, CA` | Two blocks to choose from, and no "null" |
 | `200 Civic Center Way, El Cajon` | One block, in El Cajon |
 | `zzzz` | Nothing was found |
+
+And these taps on the map, or locations:
+
+| Tap | You should see |
+|---|---|
+| Brooklyn, New York | Kings County, NY, with the "Use with care" warning in bold |
+| Waverly, Tennessee | Humphreys County, TN |
+| The middle of the Atlantic | No rating for this spot |
+| Chula Vista | A Chula Vista street, with no warning |
 
 After it works, delete `contract/street-search.patch`; that one file is yours to remove. The About page also still needs the team names and contact details.
 
@@ -44,6 +56,7 @@ This applies to the site, the PDF and the video.
 | The National Weather Service has issued a Flood Warning | Floodless warns of flooding |
 | 20 mm of rain is forecast, close to our moderate storm | Your street will flood today |
 | Outside the City, it rates neighborhoods by their past floods | It rates every street in the county |
+| Elsewhere in the US it has ratings, tested on nine floods and weak in most of them | It works across the US |
 | It ranks drains by flood risk where they are | It finds clogged drains |
 | Severity is an estimate for the neighborhood, learned from one storm | It predicts how deep the water will get on your street |
 | The photo model was tested on culvert photos | The photo model works on San Diego drains |
@@ -101,6 +114,26 @@ We first tried the City model's knowledge of terrain outside the City. It was no
 
 Drains and the crews page still cover only the City, because the drain map we use covers only the City.
 
+### The rest of the United States
+
+Elsewhere in the US we use the same method with national data: flood insurance claims since 1998 and floods the Weather Service logged since 2018. Unlike in the county, FEMA flood-aid records are not part of the rating; we used them only to test. We tested it on nine floods, chosen before we ran anything, each rated only from records made before it:
+
+| Flood | Our rating | Flood insurance claims alone | FEMA flood zones |
+|---|---|---|---|
+| Fort Lauderdale, 2023 | 0.82 | 0.64 | 0.56 |
+| New Jersey, Ida, 2021 | 0.61 | 0.56 | not tested |
+| Detroit area, 2021 | 0.58 | 0.50 | 0.34 |
+| New York, Ida, 2021 | 0.58 | 0.52 | not tested |
+| Vermont, 2023 | 0.56 | 0.66 | not tested |
+| St. Louis area, 2022 | 0.53 | 0.54 | 0.49 |
+| Eastern Kentucky, 2022 | 0.51 | 0.54 | not tested |
+| Western North Carolina, Helene, 2024 | 0.48 | 0.58 | 0.46 |
+| Waverly, Tennessee, 2021 | 0.45 | 0.55 | 0.70 |
+
+The test is the same as in the county: neighborhoods where 3 or more homes flooded, against those where they didn't. FEMA's flood zone server failed for four of them. Run on San Diego, the same code scored 0.80, so the low scores come from the method, not the code.
+
+It works where the same streets flood again and again, as in Fort Lauderdale. It fails for river and mountain floods, which hit places with little flood history. So outside San Diego County the site shows only high and medium, and everywhere else says "Not enough history to rate". Every rating there comes with a warning that says the same, and severity is "Not estimated here".
+
 ### What helped the model, and what didn't
 
 - **Helped:** training on every rainy season since 2019, counting flood reports on nearby blocks, NOAA rain for each square kilometer, and reports that describe flooding but were filed as something else, such as potholes. We keep only whether a report mentions flooding, never its text.
@@ -126,7 +159,7 @@ Leave `debris_score` empty for San Diego. Trained on one photo set and tested on
 | [NOAA hourly rain, 1 km](https://registry.opendata.aws/noaa-nws-aorc/) | Rain for each square kilometer, 2018 to 2025 | Used to train the model |
 | Street flood-depth sensors | | None found |
 
-To reproduce the numbers: `ml/download.py` gets the data, `ml/sandiego.py` runs the main test, `ml/validate.py` runs the checks, `ml/county.py` checks the rest of the county, and `ml/compare.py` compares designs.
+To reproduce the numbers: `ml/download.py` gets the data, `ml/sandiego.py` runs the main test, `ml/validate.py` runs the checks, `ml/county.py` checks the rest of the county, `ml/national.py` downloads, tests and builds the rest of the US, and `ml/compare.py` compares designs.
 
 ## What the model side does next
 

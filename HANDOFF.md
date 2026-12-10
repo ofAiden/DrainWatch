@@ -65,7 +65,7 @@ Track A writes these files and Track B reads them. They now hold real model outp
 | `facts` | yes | yes | yes | `{reports_12mo, reports_total, tree_count, elevation_m, debris_score, photo_url}`. Any value may be `null`; hide the row when it is. |
 | `facts.times_cleaned` | | | yes | 0, 1 or 2: in how many of the City's inspection years July 2021 to June 2023 crews cleaned the drain out |
 
-In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"`; call it "flood risk" everywhere. For drains it means flood risk at that spot, not how likely the drain is to be clogged. `severity` is an id from `meta.severity_levels`. `reasons` holds one to three plain sentences.
+In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of flooding**. `priority` is `"high"`, `"medium"` or `"low"` (and `"none"` for some places in `us/`, below); call it "flood risk" everywhere. For drains it means flood risk at that spot, not how likely the drain is to be clogged. `severity` is an id from `meta.severity_levels`. `reasons` holds one to three plain sentences.
 
 **`lookup.json`** (the City) and **`lookup-county.json`** (the rest of San Diego County): a rating for every named street, about 98,000 blocks in all, for search. Outside the City, streets have no cross streets in their names. To keep it small, repeated text is stored once and referred to by its position in a list.
 
@@ -75,6 +75,18 @@ In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of floo
 | `levels` | The lowest score for `high` and for `medium` priority |
 | `blocks` | `[area_id, confidence, severity, scores, reasons]`. `scores` and `reasons` have one entry per storm. `severity` is for a heavy storm; for other storms it is `minor`. |
 | `streets` | `[name, neighborhood, lat, lon, block, low, high]`. `low` and `high` are the house numbers, both 0 if unknown. |
+
+**`us/<lat>_<lon>.json`**: the rest of the United States, one file for each 1-degree square of the map, named by the whole degrees of its south-west corner (`40_-74.json` covers 40 to 41° N and 74 to 73° W). Each is a list of 1 km squares where people live. These ratings are for the neighborhood, are weak in tests, and must be shown with `warning`.
+
+| Field | Meaning |
+|---|---|
+| `cell` | Size of a square in degrees (0.01) |
+| `storms` | Storm ids, in the order of `scores` |
+| `warning` | Text to show, prominently, with every rating from this file |
+| `places`, `reasons` | Lists of the values the cells point into |
+| `cells` | `[row, column, place, number, scores, levels, reasons]`. The square runs from `row × cell` to `(row + 1) × cell` degrees north, and likewise east for `column`. Its name is the place and the number, such as "Kings County, NY 146". `levels` is one letter per storm: `h` high, `m` medium, `n` none, shown as "Not enough history to rate". Severity is always `unknown`. |
+
+A spot with no file, or no square within 5 km, has no rating.
 
 **`results.json`**: accuracy rows, `{test, model, metric, value, ci_low, ci_high, n}`. The confidence limits may be `null`. The list is empty until the model has been tested.
 

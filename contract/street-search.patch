@@ -1,7 +1,20 @@
 diff --git a/web/app.js b/web/app.js
-index b352d6e..855ac99 100644
+index b352d6e..bde18ca 100644
 --- a/web/app.js
 +++ b/web/app.js
+@@ -1,9 +1,9 @@
+ // Shared helpers. All JSON text is inserted with textContent, never as HTML.
+ const DW = (() => {
+   const PAGES = [["index.html","Flood risk map"],["crews.html","For city crews"],["route.html","Route export"],["how.html","How it works"],["about.html","About"]];
+-  const ICON = {high:"▲", medium:"■", low:"●"};
+-  const WORD = {high:"High", medium:"Medium", low:"Low"};
+-  const COLOR = {high:"#b3261e", medium:"#b06000", low:"#2e7d32"};
++  const ICON = {high:"▲", medium:"■", low:"●", none:"○"};
++  const WORD = {high:"High", medium:"Medium", low:"Low", none:"Not enough history to rate"};
++  const COLOR = {high:"#b3261e", medium:"#b06000", low:"#2e7d32", none:"#6b6b6b"};
+ 
+   function el(tag, attrs = {}, ...kids) {
+     const n = document.createElement(tag);
 @@ -68,7 +68,7 @@ const DW = (() => {
    }
  
@@ -19,7 +32,7 @@ index b352d6e..855ac99 100644
 +  return {el, load, getJSON, chrome, floodAlerts, alertNote, badge, conf, severity, stormSelect, makeMap, legend, factsTable, qs, failed, COLOR, WORD, ICON};
  })();
 diff --git a/web/home.js b/web/home.js
-index a30d1b3..75045d9 100644
+index a30d1b3..939f334 100644
 --- a/web/home.js
 +++ b/web/home.js
 @@ -25,8 +25,8 @@ DW.load().then(D => {
@@ -33,12 +46,57 @@ index a30d1b3..75045d9 100644
  
    // Phone layout: the panel is a bottom sheet that opens and closes from its grabber.
    const phone = matchMedia("(max-width:700px)");
-@@ -65,49 +65,86 @@ DW.load().then(D => {
+@@ -37,12 +37,35 @@ DW.load().then(D => {
+   document.getElementById("zin").addEventListener("click", () => map.zoomIn());
+   document.getElementById("zout").addEventListener("click", () => map.zoomOut());
+ 
++  // The rest of the United States: 1 km squares in a file for each 1-degree square of the map, loaded when someone looks there.
++  const usAreas = [], tiles = {};
++  const US_LEVEL = {h: "high", m: "medium", n: "none"};
++  function usTile(lat, lon) {
++    const key = `${Math.floor(lat)}_${Math.floor(lon)}`;
++    return tiles[key] ||= DW.getJSON(`../site-data/us/${key}.json`, null).then(t => {
++      if (!t) return [];
++      const items = t.cells.map(([r, c, place, n, scores, levels, why]) => ({id: `us-${r}-${c}`, name: `${t.places[place]} ${n}`, neighborhood: t.places[place],
++        confidence: "low", facts: {}, warning: t.warning, bbox: [c * t.cell, r * t.cell, (c + 1) * t.cell, (r + 1) * t.cell],
++        by_storm: Object.fromEntries(t.storms.map((s, i) => [s, {score: scores[i], priority: US_LEVEL[levels[i]], severity: "unknown", reasons: why.map(k => t.reasons[k])}]))}));
++      usAreas.push(...items); draw();
++      return items;
++    });
++  }
++
++  // zoomed in to a city or closer: load every 1-degree file in view, so the squares don't stop at a file's edge
++  map.on("moveend", () => {
++    if (map.getZoom() < 10) return;
++    const v = map.getBounds();
++    for (let la = Math.floor(v.getSouth()); la <= Math.floor(v.getNorth()); la++)
++      for (let lo = Math.floor(v.getWest()); lo <= Math.floor(v.getEast()); lo++) usTile(la, lo);
++  });
++
+   function draw() {
+     areaLayer.clearLayers(); streetLayer.clearLayers();
+-    for (const a of areas) {
++    for (const a of [...areas, ...usAreas]) {
+       const p = a.by_storm[storm].priority, [w, s, e, n] = a.bbox;
+-      L.rectangle([[s, w], [n, e]], {color: DW.COLOR[p], weight: 0, fillOpacity: p === "low" ? .08 : .16})
+-        .bindTooltip(`${a.name}: ${DW.WORD[p]} risk`, {sticky: true}).on("click", () => show({kind: "area", item: a})).addTo(areaLayer);
++      L.rectangle([[s, w], [n, e]], {color: DW.COLOR[p], weight: 0, fillOpacity: p === "none" ? .05 : p === "low" ? .08 : .16})
++        .bindTooltip(p === "none" ? `${a.name}: not enough history to rate` : `${a.name}: ${DW.WORD[p]} risk`, {sticky: true}).on("click", () => show({kind: "area", item: a})).addTo(areaLayer);
+     }
+     for (const st of streets) {
+       const p = st.by_storm[storm].priority;
+@@ -61,53 +84,95 @@ DW.load().then(D => {
+     answer.append(
+       el("h2", {}, it.name),
+       el("p", {class: "muted"}, sel.kind === "street" ? `Street in ${areaById[it.area_id]?.name || "unknown area"}` : "Area", ` · ${stormLabel}`),
++      it.warning ? el("p", {}, el("strong", {}, it.warning)) : "",
+       el("p", {class: "big"}, "Flood risk: ", DW.badge(r.priority), " ", DW.conf(it.confidence)),
        el("p", {class: "big"}, "Deep water in a heavy storm: ", el("strong", {}, sev.label), el("br"), el("span", {class: "muted"}, sev.description)),
        el("h3", {}, "Why"), el("ul", {}, r.reasons.map(t => el("li", {}, t))),
-       el("p", {class: "muted"}, `Ranking score ${r.score} of 100. This compares places with each other; it is not a chance of flooding.`));
+-      el("p", {class: "muted"}, `Ranking score ${r.score} of 100. This compares places with each other; it is not a chance of flooding.`));
 -    if (sel.kind === "area") answer.append(el("p", {class: "muted"}, "Streets not drawn on the map are not proven safe. They share their area's risk."));
-+    if (sel.kind === "area") answer.append(el("p", {class: "muted"}, "Streets not drawn on the map have ratings too. Search for yours."));
++      r.priority === "none" ? "" : el("p", {class: "muted"}, `Ranking score ${r.score} of 100. This compares places with each other; it is not a chance of flooding.`));
++    if (sel.kind === "area" && !it.id.startsWith("us-")) answer.append(el("p", {class: "muted"}, "Streets not drawn on the map have ratings too. Search for yours."));
      expand(true); answer.focus({preventScroll: true});
      const pad = phone.matches ? {paddingBottomRight: [0, sheet.offsetHeight]} : {paddingTopLeft: [sheet.offsetWidth + 20, 0]};
      if (sel.kind === "area") { const [w, s, e, n] = it.bbox; map.fitBounds([[s, w], [n, e]], pad); }
@@ -127,15 +185,19 @@ index a30d1b3..75045d9 100644
 +    if (best && Math.sqrt(bd) * 111000 < 150) return show(best, "Nearest street to this spot:");
 +    // the square this spot is in, or the nearest one within about 5 km
 +    const away = ({bbox: [w, s, e, n]}) => d2([Math.max(s, Math.min(lat, n)), Math.max(w, Math.min(lon, e))]);
-+    const nearest = areas.reduce((a, b) => away(b) < away(a) ? b : a), area = Math.sqrt(away(nearest)) * 111 < 5 && nearest;
-+    if (area) return show({kind: "area", item: area}, "No street is close to this spot, so this is the area's risk:");
++    const nearestOf = list => list.reduce((a, b) => away(b) < away(a) ? b : a, list[0]);
++    let area = nearestOf(areas);
++    if (Math.sqrt(away(area)) * 111 < 5) return show({kind: "area", item: area}, "No street is close to this spot, so this is the area's risk:");
++    // shortcut: only the 1-degree file this spot is in, so a square just across its edge is missed; load the neighbors if that matters
++    area = nearestOf(await usTile(lat, lon));
++    if (area && Math.sqrt(away(area)) * 111 < 5) return show({kind: "area", item: area}, "Outside San Diego County, ratings are for the neighborhood, from past floods:");
      expand(true);
 -    answer.replaceChildren(el("p", {}, "This spot is outside the areas Floodless covers."));
-+    answer.replaceChildren(el("p", {}, "This spot is outside San Diego County, which is the area Floodless covers."));
++    answer.replaceChildren(el("p", {}, "Floodless has no rating for this spot. It covers places in the United States where people live."));
    }
    function youAreHere(lat, lon) {
      if (you) you.remove();
-@@ -158,7 +195,7 @@ DW.load().then(D => {
+@@ -158,7 +223,7 @@ DW.load().then(D => {
          map.setView([lat, lon], 15);
        } else {
          if (storm !== s.id) setStorm(s.id, true);
@@ -145,15 +207,15 @@ index a30d1b3..75045d9 100644
        }
        (await alerts).reverse().forEach(a => answer.prepend(DW.alertNote(a)));
 diff --git a/web/how.html b/web/how.html
-index e5b9670..04f9b5d 100644
+index e5b9670..8207dd4 100644
 --- a/web/how.html
 +++ b/web/how.html
-@@ -12,24 +12,25 @@
+@@ -12,24 +12,26 @@
  <main id="main">
  <h1>How it works</h1>
  <h2>What Floodless does</h2>
 -<p>Floodless estimates which areas, streets and storm drains in San Diego are most likely to flood in a storm of a given size, and why. The score is a ranking from 0 to 100. <strong>It is not a probability of flooding.</strong></p>
-+<p>Floodless estimates which areas, streets and storm drains in San Diego County are most likely to flood in a storm of a given size, and why. The score is a ranking from 0 to 100. <strong>It is not a probability of flooding.</strong></p>
++<p>Floodless estimates which areas, streets and storm drains in San Diego County are most likely to flood in a storm of a given size, and why. Elsewhere in the United States it rates neighborhoods too, with much less accuracy. The score is a ranking from 0 to 100. <strong>It is not a probability of flooding.</strong></p>
  <h2>Severity levels</h2><ul id="levels"></ul>
  <h2>Storms</h2><ul id="storms"></ul>
  <h2>Data sources</h2>
@@ -165,6 +227,7 @@ index e5b9670..04f9b5d 100644
   <li>City storm drains and storm pipes</li>
   <li>FEMA flood zones</li>
 + <li>Outside the City: FEMA flood insurance claims and flood-aid records, and floods the National Weather Service logged</li>
++ <li>Elsewhere in the US: FEMA flood insurance claims, floods the National Weather Service logged, and Census counts of homes</li>
  </ul>
  <h2>What it can and cannot tell you</h2>
  <ul id="caveats">
@@ -174,7 +237,7 @@ index e5b9670..04f9b5d 100644
  </ul>
  <h2>How accurate is it?</h2>
 -<p>We tested Floodless on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 80% of the time. Counting past flood reports nearby got 76%, and guessing gets 50%.</p><div id="results"></div>
-+<p>We tested Floodless on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 78% of the time. Counting past flood reports nearby got 74%, and guessing gets 50%.</p><p>That test covers the City of San Diego. In the rest of the county, ratings are for neighborhoods and come from past floods. Using only records from before July 2023, they ranked a neighborhood where homes flooded in January 2024 above one where they didn't 82% of the time. We chose this method after looking at that storm, so expect it to do somewhat worse in the next one.</p><div id="results"></div>
++<p>We tested Floodless on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 78% of the time. Counting past flood reports nearby got 74%, and guessing gets 50%.</p><p>That test covers the City of San Diego. In the rest of the county, ratings are for neighborhoods and come from past floods. Using only records from before July 2023, they ranked a neighborhood where homes flooded in January 2024 above one where they didn't 82% of the time. We chose this method after looking at that storm, so expect it to do somewhat worse in the next one.</p><p>Elsewhere in the United States we use the same method, so we tested it on nine floods from 2021 to 2024, each rated only from records made before it. It did well in Fort Lauderdale (82%), where the same streets flood again and again. It did a little better than guessing after Ida in New York and New Jersey and in Detroit (58% to 61%), and no better than guessing for river and mountain floods in Tennessee, Kentucky, St. Louis, Vermont and western North Carolina (45% to 56%). So outside San Diego County we show only high and medium, and call everywhere else "not enough history to rate". Those places can still flood.</p><div id="results"></div>
  </main>
  <script src="how.js"></script>
  </body>

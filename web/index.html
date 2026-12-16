@@ -11,10 +11,10 @@
 </head>
 <body class="mapapp">
 <main id="main">
- <div id="map" class="map" role="region" aria-label="Map of flood risk by area and street"></div>
+ <div id="map" class="map" role="region" aria-label="Map of flood risk by area and street. Arrow keys move the map; Enter rates the spot in the middle."></div>
 
  <section class="sheet" id="sheet" aria-label="Search and results">
-  <button class="grabber" id="grabber" type="button" aria-label="Expand or collapse panel"></button>
+  <button class="grabber" id="grabber" type="button" aria-label="Results panel" aria-expanded="true"></button>
   <h1 class="sr-only">Is my street at risk of flooding?</h1>
   <div class="search" id="controls">
    <svg class="glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
@@ -23,7 +23,7 @@
    <datalist id="names"></datalist>
    <button id="go" type="button" class="sr-only">Search</button>
   </div>
-  <div class="segmented" id="seg" role="radiogroup" aria-label="Storm"></div>
+  <div class="segmented" id="seg" role="group" aria-label="Storm"></div>
   <button id="now" type="button" class="now">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 .5 9z"/><path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2"/></svg>
    <span>What's my flood risk right now?</span>

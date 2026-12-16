@@ -12,24 +12,26 @@
 <main id="main">
 <h1>How it works</h1>
 <h2>What Floodless does</h2>
-<p>Floodless estimates which areas, streets and storm drains in San Diego are most likely to flood in a storm of a given size, and why. The score is a ranking from 0 to 100. <strong>It is not a probability of flooding.</strong></p>
+<p>Floodless estimates which areas, streets and storm drains in San Diego County are most likely to flood in a storm of a given size, and why. Elsewhere in the United States it rates neighborhoods too, with much less accuracy. The score is a ranking from 0 to 100. <strong>It is not a probability of flooding.</strong></p>
 <h2>Severity levels</h2><ul id="levels"></ul>
 <h2>Storms</h2><ul id="storms"></ul>
 <h2>Data sources</h2>
 <ul>
  <li>Get It Done reports of flooded streets and blocked drains. The model learns from the flood reports, so it predicts where flooding is likely to be <strong>reported</strong>.</li>
- <li>Radar-measured rain, from the Iowa Environmental Mesonet</li>
+ <li>Rain for each square kilometer from NOAA, and radar rain from the Iowa Environmental Mesonet</li>
  <li>Ground elevation, paving and tree cover</li>
  <li>City storm drains and storm pipes</li>
  <li>FEMA flood zones</li>
+ <li>Outside the City: FEMA flood insurance claims and flood-aid records, and floods the National Weather Service logged</li>
+ <li>Elsewhere in the US: FEMA flood insurance claims, floods the National Weather Service logged, and Census counts of homes</li>
 </ul>
 <h2>What it can and cannot tell you</h2>
 <ul id="caveats">
- <li>A street that is not shown is not proven safe. We show the risk of its area instead.</li>
+ <li>The map draws only the City streets most at risk. Search to see the rating of any other named street. A low rating doesn't prove a street is safe.</li>
  <li>It does not predict any particular storm, and it is not a flood warning.</li>
 </ul>
 <h2>How accurate is it?</h2>
-<p>We tested Floodless on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 80% of the time. Counting past flood reports nearby got 76%, and guessing gets 50%.</p><div id="results"></div>
+<p>We tested Floodless on rainy seasons held back from its design, in parts of the city it had not trained on. Comparing a block that had a flood report with one that didn't, among blocks that report problems about equally often, it ranked the flooded block higher 78% of the time. Counting past flood reports nearby got 74%, and guessing gets 50%.</p><p>That test covers the City of San Diego. In the rest of the county, ratings are for neighborhoods and come from past floods. Using only records from before July 2023, they ranked a neighborhood where homes flooded in January 2024 above one where they didn't 82% of the time. We chose this method after looking at that storm, so expect it to do somewhat worse in the next one.</p><p>Elsewhere in the United States we use the same method, so we tested it on nine floods from 2021 to 2024, each rated only from records made before it. It did well in Fort Lauderdale (82%), where the same streets flood again and again. It did a little better than guessing after Ida in New York and New Jersey and in Detroit (58% to 61%), and no better than guessing for river and mountain floods in Tennessee, Kentucky, St. Louis, Vermont and western North Carolina (45% to 56%). So outside San Diego County we show only high and medium, and call everywhere else "not enough history to rate". Those places can still flood.</p><div id="results"></div>
 </main>
 <script src="how.js"></script>
 </body>

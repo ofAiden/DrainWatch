@@ -29,7 +29,7 @@ DW.load().then(D => {
       list.append(el("li", {}, el("a", {href}, d.name), " ", DW.badge(r.priority), el("br"),
         el("span", {class: "muted"}, `${hoodOf(D, d)} · score ${r.score} · `), DW.conf(d.confidence), el("br"),
         el("span", {style: "font-size:.9rem"}, r.reasons[0])));
-      L.circleMarker([d.lat, d.lon], {radius: r.priority === "high" ? 9 : 6, color: "#fff", weight: 1.5,
+      L.circleMarker([d.lat, d.lon], {radius: {high: 9, medium: 6, low: 4}[r.priority], color: "#fff", weight: 1.5,
         fillColor: DW.COLOR[r.priority], fillOpacity: .95})
         .bindTooltip(`#${i + 1} ${d.name}: ${DW.WORD[r.priority]} flood risk`)
         .on("click", () => { location.href = href; }).addTo(layer);

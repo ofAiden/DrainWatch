@@ -1,9 +1,9 @@
 // Shared helpers. All JSON text is inserted with textContent, never as HTML.
 const DW = (() => {
   const PAGES = [["index.html","Flood risk map"],["crews.html","For city crews"],["route.html","Route export"],["how.html","How it works"],["about.html","About"]];
-  const ICON = {high:"▲", medium:"■", low:"●"};
-  const WORD = {high:"High", medium:"Medium", low:"Low"};
-  const COLOR = {high:"#b3261e", medium:"#b06000", low:"#2e7d32"};
+  const ICON = {high:"▲", medium:"■", low:"●", none:"○"};
+  const WORD = {high:"High", medium:"Medium", low:"Low", none:"Not enough history to rate"};
+  const COLOR = {high:"#b3261e", medium:"#b06000", low:"#2e7d32", none:"#6b6b6b"};
 
   function el(tag, attrs = {}, ...kids) {
     const n = document.createElement(tag);
@@ -68,12 +68,14 @@ const DW = (() => {
   }
 
   function makeMap(id, meta, opts = {}) {
-    const map = L.map(id, opts).setView(meta.center, 13);
+    const map = L.map(id, {preferCanvas: true, ...opts}).setView(meta.center, 13);
     // Light, low-contrast basemap so the risk colors stand out.
     const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
     L.tileLayer(esri + "World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, maxNativeZoom:16,
       attribution:"Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors"}).addTo(map);
     L.tileLayer(esri + "World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, maxNativeZoom:16, pane:"shadowPane"}).addTo(map);
+    // WCAG 1.4.13: Escape hides a hover tooltip
+    document.addEventListener("keydown", e => { if (e.key === "Escape") map.eachLayer(l => l.closeTooltip()); });
     return map;
   }
 
@@ -92,5 +94,5 @@ const DW = (() => {
   function qs(name) { return new URLSearchParams(location.search).get(name); }
   function failed(err) { document.getElementById("main").append(el("p", {class:"panel"}, "Sorry, the data could not be loaded. " + err.message)); }
 
-  return {el, load, chrome, floodAlerts, alertNote, badge, conf, severity, stormSelect, makeMap, legend, factsTable, qs, failed, COLOR, WORD, ICON};
+  return {el, load, getJSON, chrome, floodAlerts, alertNote, badge, conf, severity, stormSelect, makeMap, legend, factsTable, qs, failed, COLOR, WORD, ICON};
 })();

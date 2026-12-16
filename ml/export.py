@@ -37,7 +37,7 @@ CAVEATS = [
     "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing; a drain's own cleaning history did better. Drains on the same block share a score, and those the City cleaned more often come first.",
     "Outside the City of San Diego, and on some private and military roads inside it, ratings are for the neighborhood, not the street. They come from flood insurance claims, homes FEMA found flooded in January 2024, and floods the National Weather Service logged. A neighborhood with no records may still flood, and their high, medium and low assume these places flood about as often as the City does.",
     "Elsewhere in the United States, ratings are for the neighborhood, from flood insurance claims and floods the National Weather Service logged, and deep water is not estimated. Their high, medium and low assume these places flood about as often as the City of San Diego does, which places with wetter weather don't.",
-    "Storm choices assume the same rain everywhere. Real storms are uneven.",
+    "Storm choices are rain in 24 hours, the same everywhere; real storms are uneven. Our heavy storm, 50 mm (2 inches), is about a 2 to 5 year storm, one with a 20 to 50% chance in any year, in the rain table of a local flood readiness guide that is still in draft. Light rain and the moderate storm are smaller and come more often. That table gives one set of numbers for the whole area: it says how much rain to expect, not which neighborhoods flood. Floodless rates the neighborhoods.",
     "Floodless is not a flood warning. Check weather.gov for warnings.",
 ]
 

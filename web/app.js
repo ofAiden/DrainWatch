@@ -56,7 +56,8 @@ const DW = (() => {
 
   const badge = (level, prefix = "") => el("span", {class:"badge " + level}, `${ICON[level] || ""} ${prefix}${WORD[level] || level}`);
   const PAST = {high:"many", medium:"some", low:"few"};
-  const conf = c => el("span", {class:"conf"}, `Past reports: ${PAST[c] || c}`);
+  // Confidence is about how many past reports a place has, not how often its rating proved right.
+  const conf = (c, label = "Confidence: ") => el("span", {class:"conf"}, `${label}${c} (${PAST[c] || "unknown number of"} past reports)`);
   const severity = (meta, id) => meta.severity_levels.find(s => s.id === id) || {label:id, description:""};
 
   function stormSelect(meta, onChange) {

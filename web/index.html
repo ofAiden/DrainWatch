@@ -13,38 +13,43 @@
 <main id="main">
  <div id="map" class="map" role="region" aria-label="Map of flood risk by area and street. Arrow keys move the map; Enter rates the spot in the middle."></div>
 
- <section class="sheet" id="sheet" aria-label="Search and results">
+ <section class="sheet" id="sheet" aria-labelledby="ask">
   <button class="grabber" id="grabber" type="button" aria-label="Results panel" aria-expanded="true"></button>
-  <h1 class="sr-only">Is my street at risk of flooding?</h1>
-  <div class="search" id="controls">
+  <h1 id="ask">Is my street at risk of flooding?</h1>
+  <div class="search" role="search">
    <svg class="glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
-   <label for="q" class="sr-only">Find your street or area</label>
-   <input id="q" list="names" placeholder="Search streets or areas" autocomplete="off" enterkeyhint="search">
-   <datalist id="names"></datalist>
+   <label for="q" class="sr-only">Street, address or area</label>
+   <input id="q" type="text" placeholder="Street, address or area" autocomplete="off" enterkeyhint="search" spellcheck="false"
+     role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest" aria-describedby="searchhelp">
    <button id="go" type="button" class="sr-only">Search</button>
+   <button id="loc" type="button" class="locate" title="Use my location">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3L14 21z"/></svg><span class="sr-only">Use my location</span>
+   </button>
+   <ul id="suggest" role="listbox" aria-label="Suggestions" hidden></ul>
   </div>
-  <div class="segmented" id="seg" role="group" aria-label="Storm"></div>
+  <p id="searchhelp" class="hint">Type a street or address in San Diego County, tap the map, or use your location anywhere in the US.</p>
+  <fieldset class="storm">
+   <legend>Storm</legend>
+   <div class="segmented" id="seg"></div>
+   <p class="stormnote" id="stormnote"></p>
+  </fieldset>
   <button id="now" type="button" class="now">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 8a4.5 4.5 0 0 1 .5 9z"/><path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2"/></svg>
    <span>What's my flood risk right now?</span>
   </button>
-  <div class="answer" id="answer" aria-live="polite">
-   <p class="hint">Search for a street, tap the map, or use your location.</p>
+  <div class="answer" id="answer" aria-live="polite"></div>
+  <div class="fine">
+   <p><strong>Not a flood warning.</strong> Floodless estimates flood risk for planning. For official warnings, check <a href="https://www.weather.gov/sgx/">weather.gov</a>.</p>
+   <p><strong>Your privacy.</strong> What you type stays on your device. "Use my location" finds your rating on your device; outside San Diego County it also downloads that region's ratings from this site.
+    "Right now" also sends your approximate location (about 1 km) to Open-Meteo for the rain forecast, and to the National Weather Service for alerts.
+    When the page opens, it asks Open-Meteo and the National Weather Service for San Diego's forecast and alerts. This doesn't send your location.</p>
   </div>
-  <p class="fine">Estimated risk for planning, not a flood warning. For warnings, check <a href="https://www.weather.gov/sgx/">weather.gov</a>.
-   Your search stays on your device. "Right now" sends your approximate location (about 1 km) to Open-Meteo for the rain forecast.
-   When the page opens, it asks Open-Meteo and the National Weather Service for San Diego's forecast and alerts. This doesn't send your location.</p>
  </section>
 
  <div class="mapctl" aria-label="Map controls">
   <div class="ctlgroup">
    <button id="zin" type="button" aria-label="Zoom in">+</button>
    <button id="zout" type="button" aria-label="Zoom out">&minus;</button>
-  </div>
-  <div class="ctlgroup">
-   <button id="loc" type="button" aria-label="Use my location" title="Use my location">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3L14 21z"/></svg>
-   </button>
   </div>
  </div>
  <div class="maplegend" id="legend"></div>

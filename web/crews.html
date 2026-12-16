@@ -10,18 +10,19 @@
 <script src="app.js"></script>
 </head>
 <body>
-<main id="main">
+<main id="main" class="wide">
 <h1>Drains to inspect first</h1>
-<p>These drains are in the places most likely to flood.</p>
-<div class="controls" id="controls">
+<p class="lede">City of San Diego storm drains, ranked by the flood risk where they are. A high rank means the place tends to flood, not that the drain is clogged.</p>
+<div class="toolbar" id="controls">
  <div><label for="area">Neighborhood</label><select id="area"><option value="">All neighborhoods</option></select></div>
  <div><label for="order">Order</label><select id="order"><option value="risk">Flood risk</option><option value="cleaned">Cleaned before first</option></select></div>
- <button id="top20">Top 20 to inspect</button>
- <a id="routelink" href="route.html">Export route</a>
+ <button id="top20" type="button">Top 20 to inspect</button>
+ <a id="routelink" class="button secondary" href="route.html">Plan a route (print or CSV)</a>
 </div>
-<div class="split">
- <div><div id="map" class="map" role="region" aria-label="Map of drains by flood risk"></div><div id="legend"></div></div>
- <section class="panel"><h2 id="listhead" style="margin-top:0">Ranked drains</h2><ol class="rank" id="list"></ol></section>
+<p class="summary" id="summary" role="status"></p>
+<div class="workspace">
+ <div class="mapcol"><div id="map" class="map" role="region" aria-label="Map of drains by flood risk. Point at or tab to a drain in the list to find it here."></div><div id="legend"></div></div>
+ <section class="listpanel" aria-labelledby="listhead"><h2 id="listhead">Ranked drains</h2><ol class="rank" id="list"></ol></section>
 </div>
 </main>
 <script src="ranking.js"></script>

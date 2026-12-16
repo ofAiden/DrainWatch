@@ -12,6 +12,8 @@ DW.load().then(D => {
   stormBox.hidden = true; sheet.append(stormBox);
   const sel = document.getElementById("storm"), seg = document.getElementById("seg");
   storm = sel.value;
+  const legendTitle = el("span", {class: "legend-title", "aria-hidden": "true"});
+  document.getElementById("legend").append(el("div", {class: "legendbox"}, legendTitle, DW.legend("")));
   const segBtns = meta.storms.map(s => el("button", {type: "button", "data-id": s.id, title: `${s.rain_mm_24h} mm in 24 h`,
     onclick: () => { sessionStorage.setItem("dw-chose", "1"); localStorage.setItem("dw-storm", s.id); setStorm(s.id); }},
     s.label.replace(/ (storm|rain)$/i, "")));
@@ -19,13 +21,13 @@ DW.load().then(D => {
   function setStorm(id, quiet) {
     storm = id; sel.value = id;
     segBtns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
+    const s = meta.storms.find(x => x.id === id);
+    document.getElementById("stormnote").textContent = `${s.label}: ${s.rain_mm_24h} mm of rain in 24 hours, the same everywhere on the map.`;
+    legendTitle.textContent = `Flood risk, ${s.label.toLowerCase()}`;
     draw(); if (selected && !quiet) show(selected);
   }
 
-  document.getElementById("legend").append(DW.legend(""));
-  const list = document.getElementById("names");
   const areaIndex = areas.map(a => ({kind: "area", name: a.name, item: a}));
-  [...new Set([...streets, ...areas].map(x => x.name))].forEach(n => list.append(el("option", {value: n})));
 
   // Phone layout: the panel is a bottom sheet that opens and closes from its grabber.
   const phone = matchMedia("(max-width:700px)");
@@ -95,14 +97,18 @@ DW.load().then(D => {
     const stormLabel = meta.storms.find(s => s.id === storm).label;
     answer.replaceChildren();
     if (note) answer.append(el("p", {class: "muted"}, note));
+    const mm = meta.storms.find(s => s.id === storm).rain_mm_24h;
     answer.append(
       el("h2", {}, it.name),
-      el("p", {class: "muted"}, sel.kind === "street" ? `Street in ${areaById[it.area_id]?.name || "unknown area"}` : "Area", ` · ${stormLabel}`),
-      it.warning ? el("p", {}, el("strong", {}, it.warning)) : "",
-      el("p", {class: "big"}, "Flood risk: ", DW.badge(r.priority), " ", DW.conf(it.confidence)),
-      el("p", {class: "big"}, "Deep water in a heavy storm: ", el("strong", {}, sev.label), el("br"), el("span", {class: "muted"}, sev.description)),
-      el("h3", {}, "Why"), el("ul", {}, r.reasons.map(t => el("li", {}, t))),
-      r.priority === "none" ? "" : el("p", {class: "muted"}, `Ranking score ${r.score} of 100. This compares places with each other; it is not a chance of flooding.`));
+      el("p", {class: "where"}, sel.kind === "street" ? `Street in ${it.neighborhood || areaById[it.area_id]?.name || "San Diego County"}` : `Area${it.neighborhood ? ` in ${it.neighborhood}` : ""}`),
+      it.warning ? el("p", {class: "caution"}, it.warning) : "",
+      el("p", {class: "verdict"}, el("span", {class: "verdict-label"}, "Flood risk"), DW.badge(r.priority),
+        el("span", {class: "verdict-storm"}, `in a ${stormLabel.toLowerCase()} (${mm} mm of rain in 24 hours)`)),
+      el("dl", {class: "facts"},
+        el("dt", {}, "Deep water in a heavy storm"), el("dd", {}, el("strong", {}, sev.label), el("span", {class: "muted"}, sev.description)),
+        el("dt", {}, "Confidence"), el("dd", {}, DW.conf(it.confidence, "")),
+        r.priority === "none" ? "" : [el("dt", {}, "Ranking"), el("dd", {}, `${r.score} of 100`, el("span", {class: "muted"}, "Compares places with each other. It is not a chance of flooding."))]),
+      el("h3", {}, "Why"), el("ul", {class: "reasons"}, r.reasons.map(t => el("li", {}, t))));
     if (sel.kind === "area" && !it.id.startsWith("us-")) answer.append(el("p", {class: "muted"}, "Streets not drawn on the map have ratings too. Search for yours."));
     expand(true); answer.focus({preventScroll: true});
     // keep the place clear of the panel and the top bar
@@ -124,7 +130,6 @@ DW.load().then(D => {
             severity: s === "heavy" ? d.severities[sev] : "minor", reasons: reasons[n].map(r => d.reasons[r])}]))};
       }}));
   })).catch(() => { loading = null; return streets.map(s => ({kind: "street", name: s.name, hood: s.neighborhood, item: s})); });
-  document.getElementById("q").addEventListener("focus", everyStreet, {once: true});
 
   // "1234 University Avenue, San Diego, CA" becomes the house number 1234, the street "university ave" and the town "san diego ca".
   const SHORT = {street: "st", avenue: "ave", av: "ave", boulevard: "blvd", bl: "blvd", drive: "dr", road: "rd", court: "ct", place: "pl", lane: "ln",
@@ -169,11 +174,59 @@ DW.load().then(D => {
     answer.focus({preventScroll: true});
   }
   document.getElementById("go").addEventListener("click", search);
-  document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") search(); });
-  document.getElementById("q").addEventListener("change", search);
+
+  // Suggestions as you type, matched on this device: street names with their town, and areas.
+  const q = document.getElementById("q"), box = document.getElementById("suggest");
+  let ready = null, options = [], active = -1;
+  q.addEventListener("focus", () => everyStreet().then(list => { ready = list; }), {once: true});
+  const close = () => { box.hidden = true; box.replaceChildren(); options = []; active = -1; q.setAttribute("aria-expanded", "false"); q.removeAttribute("aria-activedescendant"); };
+  function suggest() {
+    const [number, k] = address(q.value.trim());
+    if (k.length < 2) return close();
+    const pool = [...(ready || streets.map(s => ({kind: "street", name: s.name, hood: s.neighborhood, item: s}))), ...areaIndex];
+    const seen = new Set(), starts = [], inside = [];
+    for (const x of pool) {
+      x.key ||= " " + plain(x.name);
+      const base = x.key.split(" (")[0];
+      if (!base.includes(" " + k)) continue;
+      const label = x.name.split(" (")[0], id = x.kind + label + (x.hood || "");
+      if (seen.has(id)) continue;
+      seen.add(id);
+      (base.startsWith(" " + k) ? starts : inside).push({x, label, number});
+      if (starts.length >= 8) break;
+    }
+    options = [...starts, ...inside].slice(0, 8);
+    if (!options.length) return close();
+    box.replaceChildren(...options.map((o, i) => el("li", {role: "option", id: `opt-${i}`, "aria-selected": "false",
+      onmousedown: e => { e.preventDefault(); pick(i); }},
+      el("span", {class: "opt-name"}, o.label), el("span", {class: "opt-where"}, o.x.kind === "area" ? "Area" : o.x.hood || "San Diego"))));
+    box.hidden = false; active = -1; q.setAttribute("aria-expanded", "true"); q.removeAttribute("aria-activedescendant");
+  }
+  function pick(i) {
+    const o = options[i];
+    close();
+    if (o.x.kind === "area") { q.value = o.label; return show(o.x); }
+    q.value = `${o.number ? o.number + " " : ""}${o.label}${o.x.hood ? ", " + o.x.hood : ""}`;
+    search();
+  }
+  function move(by) {
+    if (!options.length) return;
+    active = (active + by + options.length) % options.length;
+    [...box.children].forEach((li, i) => li.setAttribute("aria-selected", String(i === active)));
+    q.setAttribute("aria-activedescendant", `opt-${active}`);
+  }
+  q.addEventListener("focus", () => expand(true));  // on phones, open the panel so suggestions have room
+  q.addEventListener("input", suggest);
+  q.addEventListener("blur", close);
+  q.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (box.hidden) suggest(); move(e.key === "ArrowDown" ? 1 : -1); }
+    else if (e.key === "Escape" && !box.hidden) { e.preventDefault(); close(); }
+    else if (e.key === "Enter") { e.preventDefault(); active >= 0 ? pick(active) : (close(), search()); }
+  });
 
   async function locate(lat, lon) {
-    const c = Math.cos(lat * Math.PI / 180);
+    document.getElementById("q").value = ""; // the result is for this spot, not for earlier typed text
+    const c =Math.cos(lat * Math.PI / 180);
     const d2 = p => (p[0] - lat) ** 2 + ((p[1] - lon) * c) ** 2;
     let best = null, bd = Infinity;
     for (const x of await everyStreet()) if (x.lat) { const d = d2([x.lat, x.lon]); if (d < bd) { bd = d; best = x; } }
@@ -259,7 +312,7 @@ DW.load().then(D => {
     const s = stormFor(mm);
     if (!s || sessionStorage.getItem("dw-chose")) return;
     setStorm(s.id);
-    document.getElementById("seg").after(el("p", {class: "forecast"},
+    document.getElementById("stormnote").after(el("p", {class: "forecast"},
       `Forecast for San Diego: ${mm.toFixed(0)} mm of rain in the next 24 hours, closest to a ${s.label.toLowerCase()}. The map shows that storm.`, credit()));
   }).catch(() => {});
 }).catch(DW.failed);

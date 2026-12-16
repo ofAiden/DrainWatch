@@ -3,8 +3,7 @@ DW.load().then(D => {
   const {el} = DW;
   const {meta, areas, streets, areaById} = D;
   let storm, selected = null, you = null;
-  const map = DW.makeMap("map", meta, {zoomControl: false});
-  const areaLayer = L.layerGroup().addTo(map), streetLayer = L.layerGroup().addTo(map);
+  const map = DW.makeMap("map", meta);
   const sheet = document.getElementById("sheet"), answer = document.getElementById("answer");
   answer.tabIndex = -1;
 
@@ -55,25 +54,39 @@ DW.load().then(D => {
 
   // zoomed in to a city or closer: load every 1-degree file in view, so the squares don't stop at a file's edge
   map.on("moveend", () => {
-    if (map.getZoom() < 10) return;
+    if (map.getZoom() < 9) return;
     const v = map.getBounds();
     for (let la = Math.floor(v.getSouth()); la <= Math.floor(v.getNorth()); la++)
       for (let lo = Math.floor(v.getWest()); lo <= Math.floor(v.getEast()); lo++) usTile(la, lo);
   });
 
+  // Areas and streets are GeoJSON layers; a storm change only swaps their data.
+  const STREETS = ["streets", "streets-low"];
+  map.on("load", () => {
+    const empty = {type: "FeatureCollection", features: []}, before = DW.firstLabel(map), round = {"line-cap": "round", "line-join": "round"};
+    map.addSource("areas", {type: "geojson", data: empty});
+    map.addSource("streets", {type: "geojson", data: empty});
+    map.addLayer({id: "areas", type: "fill", source: "areas",
+      paint: {"fill-color": DW.colorBy, "fill-opacity": ["match", ["get", "p"], "none", .05, "low", .08, "medium", .16, .3]}}, before);
+    map.addLayer({id: "streets", type: "line", source: "streets", filter: ["!=", ["get", "p"], "low"], layout: round,
+      paint: {"line-color": DW.colorBy, "line-opacity": .9, "line-width": ["match", ["get", "p"], "high", 6, 4]}}, before);
+    map.addLayer({id: "streets-low", type: "line", source: "streets", filter: ["==", ["get", "p"], "low"], layout: round,
+      paint: {"line-color": DW.colorBy, "line-opacity": .9, "line-width": 4, "line-dasharray": [.5, 1.75]}}, before);
+    DW.hoverTip(map, [...STREETS, "areas"], f => f.properties.tip);
+    draw();
+  });
   function draw() {
-    areaLayer.clearLayers(); streetLayer.clearLayers();
-    for (const a of [...areas, ...usAreas]) {
+    if (!map.getSource("areas")) return;   // before the map loads; the load handler draws
+    const fc = features => ({type: "FeatureCollection", features});
+    map.getSource("areas").setData(fc([...areas, ...usAreas].map(a => {
       const p = a.by_storm[storm].priority, [w, s, e, n] = a.bbox;
-      L.rectangle([[s, w], [n, e]], {color: DW.COLOR[p], weight: 0, fillOpacity: {none: .05, low: .08, medium: .16, high: .3}[p]})
-        .bindTooltip(p === "none" ? `${a.name}: not enough history to rate` : `${a.name}: ${DW.WORD[p]} risk`, {sticky: true}).on("click", () => show({kind: "area", item: a})).addTo(areaLayer);
-    }
-    for (const st of streets) {
+      return {type: "Feature", properties: {p, tip: p === "none" ? `${a.name}: not enough history to rate` : `${a.name}: ${DW.WORD[p]} risk`},
+        geometry: {type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]]}};
+    })));
+    map.getSource("streets").setData(fc(streets.map((st, i) => {
       const p = st.by_storm[storm].priority;
-      L.polyline(st.line, {color: DW.COLOR[p], weight: p === "high" ? 6 : 4, opacity: .9, lineCap: "round", dashArray: p === "low" ? "2 7" : null})
-        .bindTooltip(`${st.name}: ${DW.WORD[p]} risk`, {sticky: true})
-        .on("click", e => { L.DomEvent.stop(e); show({kind: "street", item: st}); }).addTo(streetLayer);
-    }
+      return {type: "Feature", properties: {i, p, tip: `${st.name}: ${DW.WORD[p]} risk`}, geometry: {type: "LineString", coordinates: st.line.map(([la, lo]) => [lo, la])}};
+    })));
   }
 
   function show(sel, note) {
@@ -92,9 +105,11 @@ DW.load().then(D => {
       r.priority === "none" ? "" : el("p", {class: "muted"}, `Ranking score ${r.score} of 100. This compares places with each other; it is not a chance of flooding.`));
     if (sel.kind === "area" && !it.id.startsWith("us-")) answer.append(el("p", {class: "muted"}, "Streets not drawn on the map have ratings too. Search for yours."));
     expand(true); answer.focus({preventScroll: true});
-    const pad = phone.matches ? {paddingBottomRight: [0, sheet.offsetHeight]} : {paddingTopLeft: [sheet.offsetWidth + 20, 0]};
-    if (sel.kind === "area") { const [w, s, e, n] = it.bbox; map.fitBounds([[s, w], [n, e]], pad); }
-    else map.fitBounds(it.line, {maxZoom: 16, ...pad});
+    // keep the place clear of the panel and the top bar
+    const padding = phone.matches ? {top: 70, right: 20, bottom: sheet.offsetHeight + 20, left: 20} : {top: 70, right: 70, bottom: 30, left: sheet.offsetWidth + 30};
+    const bounds = sel.kind === "area" ? [it.bbox.slice(0, 2), it.bbox.slice(2)]
+      : it.line.reduce((b, [la, lo]) => b.extend([lo, la]), new maplibregl.LngLatBounds());
+    map.fitBounds(bounds, {padding, maxZoom: 15});
   }
 
   // Every named street, City first and then the rest of the county, loaded once, the first time someone needs it.
@@ -177,8 +192,7 @@ DW.load().then(D => {
   }
   function youAreHere(lat, lon) {
     if (you) you.remove();
-    you = L.marker([lat, lon], {icon: L.divIcon({className: "", html: '<div class="youare"></div>', iconSize: [16, 16]}),
-      interactive: false, keyboard: false}).addTo(map);
+    you = new maplibregl.Marker({element: el("div", {class: "youare", "aria-hidden": "true"})}).setLngLat([lon, lat]).addTo(map);
   }
   function whereAmI(done) {
     if (!navigator.geolocation) { expand(true); return answer.replaceChildren(el("p", {}, "Your browser cannot share location. Please search instead.")); }
@@ -186,9 +200,14 @@ DW.load().then(D => {
       () => { expand(true); answer.replaceChildren(el("p", {}, "Could not get your location. Please search instead.")); });
   }
   document.getElementById("loc").addEventListener("click", () => whereAmI(locate));
-  map.on("click", e => locate(e.latlng.lat, e.latlng.lng));
-  // Keyboard: the arrow keys move the map (Leaflet), Enter rates the spot in the middle
-  map.getContainer().addEventListener("keydown", e => { if (e.key === "Enter" && e.target === map.getContainer()) { const c = map.getCenter(); locate(c.lat, c.lng); } });
+  // A street under the finger or pointer shows that street; anywhere else rates the spot.
+  map.on("click", e => {
+    const {x, y} = e.point, near = [[x - 6, y - 6], [x + 6, y + 6]];
+    const f = map.getLayer("streets") && map.queryRenderedFeatures(near, {layers: STREETS})[0];
+    if (f) show({kind: "street", item: streets[f.properties.i]}); else locate(e.lngLat.lat, e.lngLat.lng);
+  });
+  // Keyboard: the arrow keys move the map (MapLibre), Enter rates the spot in the middle
+  map.getCanvas().addEventListener("keydown", e => { if (e.key === "Enter") { const c = map.getCenter(); locate(c.lat, c.lng); } });
 
   // Rain from Open-Meteo, summed over the hours asked for.
   async function rain(lat, lon, hours) {
@@ -223,7 +242,7 @@ DW.load().then(D => {
         answer.replaceChildren(el("h2", {}, "No storm near you right now"),
           el("p", {class: "big"}, `Little or no rain near you: ${said}.`, credit()),
           el("p", {class: "muted"}, "Our ratings say where flooding gets reported in a storm. Check again when a storm is forecast, or choose a storm above to see your street's risk."));
-        map.setView([lat, lon], 15);
+        map.jumpTo({center: [lon, lat], zoom: 14});
       } else {
         if (storm !== s.id) setStorm(s.id, true);
         await locate(lat, lon);

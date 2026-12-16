@@ -115,7 +115,7 @@ Checked on December 6:
 
 ### Website (`web/`)
 
-A static site: plain HTML, CSS and JavaScript with Leaflet, no build step and no sign-in. Fetch data from `../site-data/`. To run it, start `python3 -m http.server 8000` in the repo root and open `http://localhost:8000/web/`.
+A static site: plain HTML, CSS and JavaScript with MapLibre GL (basemap from OpenFreeMap; fonts Open Sans and Lato), no build step and no sign-in. Fetch data from `../site-data/`. To run it, start `python3 -m http.server 8000` in the repo root and open `http://localhost:8000/web/`.
 
 | Page | What it needs |
 |---|---|

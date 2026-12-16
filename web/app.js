@@ -67,16 +67,27 @@ const DW = (() => {
     return el("div", {}, el("label", {for:"storm"}, "Storm"), sel);
   }
 
-  function makeMap(id, meta, opts = {}) {
-    const map = L.map(id, {preferCanvas: true, ...opts}).setView(meta.center, 13);
-    // Light, low-contrast basemap so the risk colors stand out.
-    const esri = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
-    L.tileLayer(esri + "World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, maxNativeZoom:16,
-      attribution:"Tiles © Esri, HERE, Garmin, © OpenStreetMap contributors"}).addTo(map);
-    L.tileLayer(esri + "World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, maxNativeZoom:16, pane:"shadowPane"}).addTo(map);
-    // WCAG 1.4.13: Escape hides a hover tooltip
-    document.addEventListener("keydown", e => { if (e.key === "Escape") map.eachLayer(l => l.closeTooltip()); });
+  // MapLibre with OpenFreeMap's light gray vector basemap, so the risk colors stand out.
+  function makeMap(id, meta) {
+    const map = new maplibregl.Map({container: id, style: "https://tiles.openfreemap.org/styles/positron",
+      center: [meta.center[1], meta.center[0]], zoom: 12, maxZoom: 18});
+    map.getCanvas().setAttribute("aria-label", document.getElementById(id).getAttribute("aria-label") || "Map");
     return map;
+  }
+  // Our layers go under the basemap's labels, so street names stay readable.
+  const firstLabel = map => map.getStyle().layers.find(l => l.type === "symbol")?.id;
+  const colorBy = ["match", ["get", "p"], "high", COLOR.high, "medium", COLOR.medium, "low", COLOR.low, COLOR.none];
+
+  // A tooltip that follows the pointer over the given layers; Escape hides it (WCAG 1.4.13).
+  function hoverTip(map, layers, text) {
+    const tip = new maplibregl.Popup({closeButton: false, closeOnClick: false, className: "tip", offset: 14, maxWidth: "280px"});
+    map.on("mousemove", e => {
+      const f = map.queryRenderedFeatures(e.point, {layers: layers.filter(l => map.getLayer(l))})[0];
+      map.getCanvas().style.cursor = f ? "pointer" : "";
+      if (f) tip.setLngLat(e.lngLat).setText(text(f)).addTo(map); else tip.remove();
+    });
+    map.getCanvas().addEventListener("mouseleave", () => tip.remove());
+    document.addEventListener("keydown", e => { if (e.key === "Escape") tip.remove(); });
   }
 
   function legend(prefix) {
@@ -94,5 +105,5 @@ const DW = (() => {
   function qs(name) { return new URLSearchParams(location.search).get(name); }
   function failed(err) { document.getElementById("main").append(el("p", {class:"panel"}, "Sorry, the data could not be loaded. " + err.message)); }
 
-  return {el, load, getJSON, chrome, floodAlerts, alertNote, badge, conf, severity, stormSelect, makeMap, legend, factsTable, qs, failed, COLOR, WORD, ICON};
+  return {el, load, getJSON, chrome, floodAlerts, alertNote, badge, conf, severity, stormSelect, makeMap, firstLabel, colorBy, hoverTip, legend, factsTable, qs, failed, COLOR, WORD, ICON};
 })();

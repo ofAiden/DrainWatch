@@ -4,7 +4,7 @@ December 8, 2026. The demo is due December 21.
 
 Your eight earlier tasks are on the site. One new task is left. Start with `git pull --rebase origin main`, and edit only `web/` and `vision/`; [HANDOFF.md](HANDOFF.md) has the other rules and the data format.
 
-## Your task: let people find any street, and use the site anywhere in the US
+## Your task: let people find any street, use the site anywhere in the US, and meet WCAG
 
 The map now covers all of San Diego County, with no changes needed from you. The rest of the United States is rated too, but the page can't show it until you apply the patch below. Also, search can only find the 3,000 City streets drawn on the map. We now rate about 98,000 street blocks: 30,081 in the City (`site-data/lookup.json`) and 67,757 in the rest of the county (`site-data/lookup-county.json`). I wrote and tested the page change as a patch. From the repo root, run:
 
@@ -12,13 +12,19 @@ The map now covers all of San Diego County, with no changes needed from you. The
 git apply --3way contract/street-search.patch
 ```
 
-It changes three files:
+It changes seven files:
 
 - `web/home.js`: search covers every rated street and understands full addresses, such as "3950 Ocean View Boulevard, San Diego, CA". Tapping the map or using your location finds the nearest of all those streets. It also fixes short result lists ending with the word "null".
   Tapping a spot with no road shows the nearest area.
   Outside San Diego County, tapping or using your location loads that part of the US (see below) and shows a strong warning with the rating.
 - `web/app.js`: exports `getJSON`, which the search needs, draws the map faster, and adds the "Not enough history to rate" level.
 - `web/how.html`: updates the accuracy numbers, which are out of date, and explains the rest of the county and the US.
+- `web/style.css`, `web/index.html`, `web/how.js`, `web/crews.js`, and parts of `app.js` and `home.js`: make the site meet WCAG 2.2 AA, the accessibility standard.
+  - Gray small print and the blue buttons now have enough contrast. The chosen storm is a dark pill, and search boxes and menus have a visible edge.
+  - Focus rings are no longer turned off or cut off. The phone panel's grabber is a 48 by 24 pixel target, and it says whether the panel is open.
+  - On the map, the arrow keys move it, and Enter rates the spot in the middle, marked by a ring. Escape hides a map tooltip.
+  - High areas are shaded darker than medium ones, and on the crews map low-risk drains are smaller, so color isn't the only cue.
+  - The storm buttons are plain toggle buttons. The tables on How it works can be scrolled with the keyboard.
 
 The two files are about 2.3 MB to download, so the page loads them only when someone first searches, taps the map or uses their location. If they fail to load, search falls back to the streets on the map.
 
@@ -34,7 +40,7 @@ The rest of the US is in `site-data/us/`, one file for each 1-degree square of t
 | `200 Civic Center Way, El Cajon` | One block, in El Cajon |
 | `zzzz` | Nothing was found |
 
-And these taps on the map, or locations:
+And these taps on the map, or locations (with the keyboard: Tab to the map, move it with the arrow keys, press Enter):
 
 | Tap | You should see |
 |---|---|
@@ -42,6 +48,8 @@ And these taps on the map, or locations:
 | Waverly, Tennessee | Humphreys County, TN |
 | The middle of the Atlantic | No rating for this spot |
 | Chula Vista | A Chula Vista street, with no warning |
+
+For accessibility, I ran axe-core 4.13 (WCAG 2.2 A and AA) on every page at 320, 390 and 1280 pixels, with no violations. If you change the styles, keep text at 4.5:1 contrast or more and borders and focus rings at 3:1.
 
 After it works, delete `contract/street-search.patch`; that one file is yours to remove. The About page also still needs the team names and contact details.
 

@@ -191,7 +191,7 @@ def rest_of_county(city_areas, city_score, learned):
     def item(place, score):
         why = []
         if place.records:
-            why.append(f"{plural(place.records, 'flood insurance claim or FEMA flood record', 'flood insurance claims and FEMA flood records')} in this census neighborhood since {county.SINCE}")
+            why.append(f"{plural(place.records, 'flood insurance claim or FEMA flood record', 'flood insurance claims and FEMA flood records')} in this census neighborhood, the latest in {place.latest}")
         if place.logged:
             why.append(f"The National Weather Service logged flooding within 2 km {'once' if place.logged == 1 else f'{int(place.logged)} times'} since 2018")
         if place.flood_zone:
@@ -215,7 +215,7 @@ def rest_of_county(city_areas, city_score, learned):
     most = lambda v: v.mode()[0]
     key = [area_id(block) for block in b.index]
     g = b.groupby(key)
-    areas = g.agg(place=("place", most), deep=("deep", most), flood_zone=("flood_zone", most), records=("records", "max"), logged=("logged", "max"))
+    areas = g.agg(place=("place", most), deep=("deep", most), flood_zone=("flood_zone", most), records=("records", "max"), latest=("latest", lambda v: v.dropna().max() if v.notna().any() else None), logged=("logged", "max"))
     area_score = score.groupby(key).mean().round()
     number, out_areas = {}, []
     for k, place in areas.iterrows():

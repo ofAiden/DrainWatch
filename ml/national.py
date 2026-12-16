@@ -193,7 +193,8 @@ def load():
 
 
 def with_records(g, claims, before="9999"):
-    return g.assign(records=claims[claims.lost < before].geoid.value_counts().reindex(g.geoid).fillna(0).values)
+    c = claims[claims.lost < before]
+    return g.assign(records=c.geoid.value_counts().reindex(g.geoid).fillna(0).values, latest=c.groupby("geoid").lost.max().str[:4].reindex(g.geoid).values)
 
 
 def cached(name, make):
@@ -273,6 +274,13 @@ def export():
     own = g.set_index("geoid").records.reindex(c.bg).fillna(0).to_numpy()
     nearby = near(at, cKDTree(xyz(g.lat, g.lon)), g.records.values, within=3).round()
     logged = cKDTree(xyz(logs.lat, logs.lon)).query_ball_point(at, 2, return_length=True)
+    # the year of the latest claim: in the square's own neighborhood, or else among those within 3 km
+    latest = g.set_index("geoid").latest.reindex(c.bg).to_numpy()
+    has = g.records.values > 0
+    years, need = g.latest.values[has], np.flatnonzero((own == 0) & (nearby > 0))
+    for i, js in zip(need, cKDTree(xyz(g.lat[has], g.lon[has])).query_ball_point(at[need], 3, workers=-1)):
+        latest[i] = max(years[js]) if js else None
+    last = lambda i: f", the latest in {latest[i]}" if isinstance(latest[i], str) else ""
     names = pd.read_csv(US / "places.csv.gz", dtype={"county": str}).set_index("county").name.reindex(c.bg.str[:5]).fillna("United States").to_numpy()
     number = pd.Series(names).groupby(names).cumcount().to_numpy() + 1
 
@@ -285,9 +293,9 @@ def export():
         for i in k:
             why = []
             if own[i]:
-                why.append(f"{plural(own[i], 'flood insurance claim', 'flood insurance claims')} in this census neighborhood since {SINCE}")
+                why.append(f"{plural(own[i], 'flood insurance claim', 'flood insurance claims')} in this census neighborhood{last(i)}")
             elif nearby[i]:
-                why.append(f"{plural(nearby[i], 'flood insurance claim', 'flood insurance claims')} in census neighborhoods within 3 km since {SINCE}")
+                why.append(f"{plural(nearby[i], 'flood insurance claim', 'flood insurance claims')} in census neighborhoods within 3 km{last(i)}")
             if logged[i]:
                 why.append(f"The National Weather Service logged flooding within 2 km {'once' if logged[i] == 1 else f'{logged[i]} times'} since {LOGGED_SINCE}")
             why = (why or ["No floods on record nearby, which doesn't mean it's safe"]) + [NATIONAL_REASON]

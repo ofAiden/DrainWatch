@@ -42,9 +42,11 @@ def groups(before=None):
     if before:
         claims, homes = claims[claims.lost < before], homes[:0]  # FEMA's records are all from January 2024
     # claims are dropped if the Census has since redrawn their block group: about 3 in 10
-    g["records"] = pd.concat([claims.geoid, homes.geoid]).value_counts().reindex(g.index).fillna(0)
+    both = pd.concat([claims[["geoid", "lost"]], homes[["geoid"]].assign(lost="2024")])
+    g["records"] = both.geoid.value_counts().reindex(g.index).fillna(0)
+    g["latest"] = both.groupby("geoid").lost.max().str[:4].reindex(g.index)  # the year of the most recent record, shown to people
     places = load_places(load_inlets())
-    return g[["hu100", "centlat", "centlon", "records"]].assign(city=g.index.isin(set(depth.block_group_of(places.lat, places.lon))))
+    return g[["hu100", "centlat", "centlon", "records", "latest"]].assign(city=g.index.isin(set(depth.block_group_of(places.lat, places.lon))))
 
 
 def weather_service(before=None):
@@ -93,7 +95,7 @@ def load_blocks(roads):
     geoid = depth.block_group_of(b.lat, b.lon)
     close = cKDTree(flat(nws.lat, nws.lon)).query_ball_point(flat(b.lat, b.lon), 2, return_length=True)
     return b.assign(flood_zone=shapely.contains_xy(zone, b.lon.values, b.lat.values), geoid=geoid, records=g.records.reindex(geoid).fillna(0).values,
-                    logged=close, rating=rate(b.lat, b.lon, g, nws))
+                    latest=g.latest.reindex(geoid).values, logged=close, rating=rate(b.lat, b.lon, g, nws))
 
 
 def main():

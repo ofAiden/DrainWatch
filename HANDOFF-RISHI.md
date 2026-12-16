@@ -2,17 +2,11 @@
 
 December 8, 2026. The demo is due December 21.
 
-Your eight earlier tasks are on the site. One new task is left. Start with `git pull --rebase origin main`, and edit only `web/` and `vision/`; [HANDOFF.md](HANDOFF.md) has the other rules and the data format.
+Your eight earlier tasks are on the site. One new task is left: checking a page change I applied for you. Start with `git pull --rebase origin main`, and edit only `web/` and `vision/`; [HANDOFF.md](HANDOFF.md) has the other rules and the data format.
 
-## Your task: let people find any street, use the site anywhere in the US, and meet WCAG
+## Your task: check the page change for street search, the rest of the US and WCAG
 
-The map now covers all of San Diego County, with no changes needed from you. The rest of the United States is rated too, but the page can't show it until you apply the patch below. Also, search can only find the 3,000 City streets drawn on the map. We now rate about 98,000 street blocks: 30,081 in the City (`site-data/lookup.json`) and 67,757 in the rest of the county (`site-data/lookup-county.json`). I wrote and tested the page change as a patch. From the repo root, run:
-
-```
-git apply --3way contract/street-search.patch
-```
-
-It changes seven files:
+The map now covers all of San Diego County, with no changes needed from you. The rest of the United States is rated too. Also, search can only find the 3,000 City streets drawn on the map. We now rate about 98,000 street blocks: 30,081 in the City (`site-data/lookup.json`) and 67,757 in the rest of the county (`site-data/lookup-county.json`). I wrote and tested a page change for all of this, and applied it on December 16, since you hadn't changed `web/` since December 8. It changed seven files:
 
 - `web/home.js`: search covers every rated street and understands full addresses, such as "3950 Ocean View Boulevard, San Diego, CA". Tapping the map or using your location finds the nearest of all those streets. It also fixes short result lists ending with the word "null".
   Tapping a spot with no road shows the nearest area.
@@ -30,7 +24,7 @@ The two files are about 2.3 MB to download, so the page loads them only when som
 
 The rest of the US is in `site-data/us/`, one file for each 1-degree square of the map (1,234 files, at most 418 KB, about 75 KB compressed). The page loads a file only when someone taps or locates there, or zooms in to city level. Search doesn't cover the rest of the US: there are no national street names in the data.
 
-**You're done when** these searches work at 390 and 1280 pixels wide, with no errors in the console:
+**Please check** that these searches work at 390 and 1280 pixels wide, with no errors in the console:
 
 | Search | You should see |
 |---|---|
@@ -51,7 +45,7 @@ And these taps on the map, or locations (with the keyboard: Tab to the map, move
 
 For accessibility, I ran axe-core 4.13 (WCAG 2.2 A and AA) on every page at 320, 390 and 1280 pixels, with no violations. If you change the styles, keep text at 4.5:1 contrast or more and borders and focus rings at 3:1.
 
-After it works, delete `contract/street-search.patch`; that one file is yours to remove. The About page also still needs the team names and contact details.
+If something is wrong, fix it in `web/` as usual. The About page also still needs the team names and contact details.
 
 ## What we can and can't say
 

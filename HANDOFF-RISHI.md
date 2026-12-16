@@ -55,6 +55,8 @@ This applies to the site, the PDF and the video.
 | It ranked the flooded block higher 78% of the time, against 74% for counting past reports nearby | It is 78% accurate |
 | The National Weather Service has issued a Flood Warning | Floodless warns of flooding |
 | 20 mm of rain is forecast, close to our moderate storm | Your street will flood today |
+| Our heavy storm is about a 2 to 5 year storm in the draft readiness guide's rain table | Floodless uses the City's hydraulic model |
+| The guide's rain table is the same for every neighborhood; Floodless rates neighborhoods | The guide's table is a hydraulic model (it is rain amounts, not water flow) |
 | Outside the City, it rates neighborhoods by their past floods | It rates every street in the county |
 | Elsewhere in the US it has ratings, tested on nine floods and weak in most of them | It works across the US |
 | It ranks drains by flood risk where they are | It finds clogged drains |
@@ -165,5 +167,6 @@ To reproduce the numbers: `ml/download.py` gets the data, `ml/sandiego.py` runs 
 
 1. Try past insurance claims in the City's severity ratings. In a first look, claims plus FEMA flood zones matched the homes flooded in January 2024 better than our rating did (0.79 against 0.65). That needs a proper test.
 2. Ask the City for newer cleaning records and flood-response records.
+3. Take up the offer to meet emergency services about the draft flood readiness guide. Its rain table (page 3) is not tailored to neighborhoods yet, and Floodless could fill that gap. Ask whether they have a hydraulic model of the storm drains, and whether the guide could link to neighborhood ratings.
 
-Both would arrive through `site-data/`, so the site should need no changes.
+The first two would arrive through `site-data/`, so the site should need no changes.

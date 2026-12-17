@@ -13,6 +13,7 @@ Run, in order (downloads are skipped once they are in ml/raw/us/):
 import io
 import json
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -64,15 +65,23 @@ def claims():
     def state(code):
         out = []
         while True:
-            page = get(FLOOD_CLAIMS, **{"$filter": f"state eq '{code}'", "$select": "censusGeoid,dateOfLoss", "$orderby": "id", "$top": 10000,
-                                        "$skip": len(out)}).json()["NfipClaims"]
+            for wait in (30, 120, 300, None):  # the busy server sometimes answers 200 with an empty body, which get() lets through
+                try:
+                    page = get(FLOOD_CLAIMS, **{"$filter": f"state eq '{code}'", "$select": "censusGeoid,dateOfLoss,causeOfDamage", "$orderby": "id",
+                                                "$top": 10000, "$skip": len(out)}).json()["NfipClaims"]
+                    break
+                except ValueError:
+                    if wait is None:
+                        raise
+                    time.sleep(wait)
             out += page
             if len(page) < 10000:
                 return out
     states = rows(layer("State_County", 0, "1=1", "STATE,STUSAB", size=100)).STUSAB
     with ThreadPoolExecutor(2) as pool:
         d = pd.DataFrame([r for part in pool.map(state, states) for r in part])
-    return pd.DataFrame({"geoid": d.censusGeoid, "lost": d.dateOfLoss.str[:10]}).dropna()
+    # cause: FEMA's causeOfDamage code (1 tidal, 2 river, 4 rain). Rain and river alone rated no better in the tests, so it is kept but unused
+    return pd.DataFrame({"geoid": d.censusGeoid, "lost": d.dateOfLoss.str[:10], "cause": d.causeOfDamage}).dropna(subset=["geoid", "lost"])
 
 
 def logged():

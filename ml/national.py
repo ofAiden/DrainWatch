@@ -4,6 +4,8 @@ Only national data: flood insurance claims, floods the National Weather Service 
 There are no national flood reports, drain maps or street depths, so ratings are for the neighborhood, not the street,
 and deep water is not estimated. FEMA flood zones are too big to get for the whole country, so they are used only to
 compare against in the tests.
+Cities that publish their 311 flood reports (cities.py: New York City, Chicago) are rated from those instead,
+as national data ranked their neighborhoods worse than guessing. Run cities.py download and test before export.
 
 Run, in order (downloads are skipped once they are in ml/raw/us/):
   .venv/bin/python ml/national.py download
@@ -165,13 +167,13 @@ def xyz(lat, lon):
     return EARTH_KM * np.c_[np.cos(la) * np.cos(lo), np.cos(la) * np.sin(lo), np.sin(la)]
 
 
-def near(to, tree, weight, within=None):
-    """Sum of weights around each place, fading with distance: county.near, cut off at 5 spreads so it fits in memory.
+def near(to, tree, weight, within=None, km=KM):
+    """Sum of weights around each place, fading with distance (spread `km`): county.near, cut off at 5 spreads so it fits in memory.
     With `within` (km), the plain sum of weights that close."""
     out = np.zeros(len(to))
     for start in range(0, len(to), 5000):
-        pair = cKDTree(to[start:start + 5000]).sparse_distance_matrix(tree, within or 5 * KM, output_type="ndarray")
-        fade = 1 if within else np.exp(-pair["v"] ** 2 / 2 / KM ** 2)
+        pair = cKDTree(to[start:start + 5000]).sparse_distance_matrix(tree, within or 5 * km, output_type="ndarray")
+        fade = 1 if within else np.exp(-pair["v"] ** 2 / 2 / km ** 2)
         out[start:start + 5000] = np.bincount(pair["i"], fade * weight[pair["j"]], min(5000, len(to) - start))
     return out
 
@@ -256,6 +258,12 @@ def test():
 
 
 NATIONAL_REASON = "This is for the neighborhood, from past floods: we have no flood reports for this street"
+CITY_REASON = "This is for the neighborhood, from residents' flood reports to the city"
+
+
+def city_note(name, accuracy, floods):
+    return (f"In {name}, ratings come from residents' flood reports to 311. Tested on the city's {' and '.join(floods) if len(floods) < 3 else ', '.join(floods[:-1]) + ' and ' + floods[-1]} "
+            f"{'flood' if len(floods) == 1 else 'floods'}, they ranked a neighborhood where 3 or more homes flooded above one where fewer did about {accuracy * 10:.0f} times in 10.")
 WARNING = ("Use with care. Tested on nine floods elsewhere in the US, these ratings were right only a little more often than guessing, "
            "and they missed river and mountain floods such as Helene. They did well where the same streets flood again and again, "
            "as in Fort Lauderdale. Check FEMA's flood map too: msc.fema.gov.")
@@ -273,6 +281,12 @@ def export():
     c = c.drop(index=c.index[covered]).reset_index(drop=True)
     at = xyz(c.lat, c.lon)
     c["rating"] = rate(at, g, logs)
+    # cities that publish their 311 flood reports: rated from those instead, as tested in cities.py
+    from cities import SPREAD, ratings, tested
+    town, reports, since = np.full(len(c), None, object), np.zeros(len(c)), {}
+    for name, k, share, n, first in ratings(c, at, g):
+        c.loc[k, "rating"], town[k], reports[k], since[name] = share, name, n, first
+    city_warning = {name: city_note(name, *tested(name)) for name in since}
 
     # the score the City of San Diego's own areas have at the same standing, as for the rest of the county
     city = [a for a in areas if COUNTY_REASON not in a["by_storm"]["heavy"]["reasons"] and not a["id"].startswith("area-wide")]
@@ -301,17 +315,22 @@ def export():
         texts, hoods, cells = {}, {}, []
         for i in k:
             why = []
-            if own[i]:
+            if town[i]:
+                n = reports[i]
+                why = [f"{plural(n, 'flood report', 'flood reports')} to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}" if n
+                       else f"No flood reports to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}, which doesn't mean it's safe", CITY_REASON]
+            elif own[i]:
                 why.append(f"{plural(own[i], 'flood insurance claim', 'flood insurance claims')} in this census neighborhood{last(i)}")
             elif nearby[i]:
                 why.append(f"{plural(nearby[i], 'flood insurance claim', 'flood insurance claims')} in census neighborhoods within 3 km{last(i)}")
-            if logged[i]:
+            if logged[i] and not town[i]:
                 why.append(f"The National Weather Service logged flooding within 2 km {'once' if logged[i] == 1 else f'{logged[i]} times'} since {LOGGED_SINCE}")
-            why = (why or ["No floods on record nearby, which doesn't mean it's safe"]) + [NATIONAL_REASON]
+            why = why if town[i] else (why or ["No floods on record nearby, which doesn't mean it's safe"]) + [NATIONAL_REASON]
             hood = hoods.setdefault(names[i], len(hoods))
             cells.append([int(c.r[i]), int(c.c[i]), hood, int(number[i]), [int(score[s][i]) for s in STORM_MM], "".join(level(score[s][i]) for s in STORM_MM),
                           [texts.setdefault(t, len(texts)) for t in why]])
-        tile = {"cell": CELL, "storms": list(STORM_MM), "warning": WARNING, "places": list(hoods), "reasons": list(texts), "cells": cells}
+        here = sorted({town[i] for i in k} - {None})
+        tile = {"cell": CELL, "storms": list(STORM_MM), "warning": " ".join([city_warning[x] for x in here] + [f"Outside {' and '.join(here)}: {WARNING[0].lower()}{WARNING[1:]}" if here else WARNING]), "places": list(hoods), "reasons": list(texts), "cells": cells}
         (SITE / "us" / f"{la}_{lo}.json").write_text(json.dumps(tile, separators=(",", ":")) + "\n")
     print(f"{len(c):,} squares in {tiles.nunique()} files;", {s: pd.Series([level(v) for v in score[s]]).value_counts().to_dict() for s in STORM_MM})
 

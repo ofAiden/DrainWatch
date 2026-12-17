@@ -309,6 +309,9 @@ def main():
     results += json.loads((RAW / "county_checks.json").read_text())
     # elsewhere in the US: the main test from each flood but San Diego's, which county_checks.json covers
     results += [r for r in json.loads((RAW / "us_checks.json").read_text()) if "3 or more" in r["test"] and not r["test"].startswith("San Diego")]
+    # cities rated from their 311 flood reports (cities.py), against national data alone in the same neighborhoods
+    results += [r for r in json.loads((RAW / "city_checks.json").read_text())
+                if "3 or more" in r["test"] and r["model"] in ("Floodless, national data only", "311 flood reports per home (0.5 km)")]
     meta = {"status": "model", "generated": f"{pd.Timestamp.today():%Y-%m-%d}", "city": "San Diego", "center": [32.76, -117.13],
             "storms": [{"id": s, "label": LABELS[s], "rain_mm_24h": mm} for s, mm in STORM_MM.items()],
             "severity_levels": SEVERITY, "caveats": CAVEATS}

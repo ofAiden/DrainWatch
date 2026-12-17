@@ -34,7 +34,7 @@ CAVEATS = [
     "The model is often wrong about a single block. A low rating does not mean a street is safe.",
     "Severity is learned from one storm, January 2024, using water depths FEMA recorded in homes, and is given for census neighborhoods (block groups), not single streets. Where FEMA measured deep water we use that; elsewhere we estimate it from our rating and FEMA flood zones. Tested on other neighborhoods, the estimates did no better than FEMA flood zones alone, and they have not been tested on a second storm. It is for heavy storms only; for lighter storms we show deep water as unlikely. We found no public measurements of street flood depth.",
     "Confidence reflects how many past reports a place has, not how often its rating has proved right.",
-    "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing; a drain's own cleaning history did better. Drains on the same block share a score, and those the City cleaned more often come first.",
+    "Drain rankings show where flooding is likely, not which drains are clogged. Against the City's 2022-23 cleaning records, they did little better than guessing; a drain's own cleaning history did better. The drains listed are all on the City's most flood-prone blocks, so their high, medium and low compare them with each other, not with the whole city. Among drains on equally risky blocks, those the City cleaned in more years come first. The City's published cleaning records end in June 2023.",
     "Outside the City of San Diego, and on some private and military roads inside it, ratings are for the neighborhood, not the street. They come from flood insurance claims, homes FEMA found flooded in January 2024, and floods the National Weather Service logged. A neighborhood with no records may still flood, and their high, medium and low assume these places flood about as often as the City does.",
     "Elsewhere in the United States, ratings are for the neighborhood, from flood insurance claims and floods the National Weather Service logged, and deep water is not estimated. Their high, medium and low assume these places flood about as often as the City of San Diego does, which places with wetter weather don't.",
     "Storm choices are rain in 24 hours, the same everywhere; real storms are uneven. Our heavy storm, 50 mm (2 inches), is about a 2 to 5 year storm, one with a 20 to 50% chance in any year, in the rain table of a local flood readiness guide that is still in draft. Light rain and the moderate storm are smaller and come more often. That table gives one set of numbers for the whole area: it says how much rain to expect, not which neighborhoods flood. Floodless rates the neighborhoods.",
@@ -57,6 +57,12 @@ def scores(rates):
     """0 to 100: the share of all ratings, across places and storms, that this one is at or above."""
     ranks = rates.stack().rank(pct=True).unstack()[list(STORM_MM)]
     return (ranks * 100).round().astype(int)
+
+
+def among_drains(rates, cleaned):
+    """0 to 100 for each storm, like scores() but among the listed drains only. Ties go to drains cleaned in more years."""
+    key = rates.rank(method="dense") * 3 + cleaned[:, None]  # cleaned is 0 to 2, so it only breaks ties
+    return (key.rank(pct=True) * 100).round().astype(int)
 
 
 def level(score):
@@ -287,11 +293,13 @@ def main():
     inlets = inlets.assign(block=blocks_of(inlets.lat, inlets.lon), cleaned=times_cleaned(inlets))
     inlets = inlets.assign(order=overall.reindex(inlets.block).values).sort_values(["order", "cleaned", "pond_in"], ascending=False).head(MAX_DRAINS)
     inlets = inlets.assign(street=named.street.values[tree.nearest(points(inlets.lon, inlets.lat))])
+    # the listed drains are all on the riskiest blocks, so the citywide score would call every one high
+    drain_score = among_drains(rates.reindex(list(inlets.block)).reset_index(drop=True), inlets.cleaned.to_numpy())
     out_drains = [{"id": f"drain-{d.objectid}", "name": f"Drain {d.objectid} near {d.street}", "area_id": area_id(d.block),
                    "lat": round(d.lat, 6), "lon": round(d.lon, 6),
-                   **entry(now.loc[d.block], score.loc[d.block], rates.loc[d.block], added, deep[d.block],
+                   **entry(now.loc[d.block], drain_score.loc[i], rates.loc[d.block], added, deep[d.block],
                            CLEANED.get(d.cleaned))}
-                  for d in inlets.itertuples()]
+                  for i, d in enumerate(inlets.itertuples())]
     for item, d in zip(out_drains, inlets.itertuples()):
         item["facts"]["times_cleaned"] = int(d.cleaned)
 
@@ -314,4 +322,6 @@ def main():
 
 
 if __name__ == "__main__":
+    s = among_drains(pd.DataFrame({"light": [1., 1, 2, 3], "moderate": [5., 5, 5, 9], "heavy": [1., 2, 3, 4]}), np.array([0, 2, 0, 0]))
+    assert s.moderate.tolist() == [38, 75, 38, 100] and s.light.tolist() == [25, 50, 75, 100]  # cleaning breaks the tie, not the order
     main()

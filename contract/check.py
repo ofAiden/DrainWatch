@@ -56,7 +56,8 @@ def check_tiles():
         for r, c, place, n, scores, levels, why in t["cells"]:
             need(math.floor(r * t["cell"] + 1e-9) == la and math.floor(c * t["cell"] + 1e-9) == lo, f"{path.name}: square {r},{c} is outside the file's degree")
             need(0 <= place < len(t["places"]) and n >= 1 and len(scores) == len(levels) == 3 and all(0 <= s <= 100 for s in scores), f"{path.name}: square {r},{c}")
-            need(set(levels) <= set("hmn") and 1 <= len(why) <= 3 and all(0 <= k < len(t["reasons"]) for k in why), f"{path.name}: square {r},{c}")
+            need(set(levels) <= set("hmn") and 1 <= len(why) <= 6 and  # more context outside San Diego, where nothing is street-level
+                  all(0 <= k < len(t["reasons"]) for k in why), f"{path.name}: square {r},{c}")
         count += len(t["cells"])
     return count
 

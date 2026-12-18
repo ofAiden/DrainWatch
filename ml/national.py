@@ -4,9 +4,13 @@ Only national data: flood insurance claims, floods the National Weather Service 
 There are no national flood reports, drain maps or street depths, so ratings are for the neighborhood, not the street,
 and deep water is not estimated. FEMA flood zones are too big to get for the whole country, so they are used only to
 compare against in the tests.
-Cities that publish their 311 flood and storm-drain reports (cities.py: New York City, Chicago, Dallas, Philadelphia)
-are rated from those instead,
+Cities that publish their 311 flood and storm-drain reports (cities.py: New York City, Chicago, Dallas, Philadelphia, Oakland,
+Detroit) are rated from those instead,
 as national data ranked their neighborhoods worse than guessing. Run cities.py download and test before export.
+Shown as context, never rated (they did not pass the held-out tests, see context_lines): flash flood warnings (Iowa
+Environmental Mesonet), news-reported floods (Google Groundsource), and in the territories FEMA's flood map and the homes FEMA
+found flooded after each storm. NOAA Storm Events are downloaded for the tests only: they rated worse than the weather service
+reports already used.
 
 Run, in order (downloads are skipped once they are in ml/raw/us/):
   .venv/bin/python ml/national.py download
@@ -28,6 +32,10 @@ from download import FEMA_HOMES, FLOOD_CLAIMS, RAW, get
 US = RAW / "us"
 TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/{}/MapServer/{}/query"
 LSR = "https://mesonet.agron.iastate.edu/cgi-bin/request/gis/lsr.py"
+WARNINGS = "https://mesonet.agron.iastate.edu/cgi-bin/request/gis/watchwarn.py"
+STORM_EVENTS = "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/"
+GROUNDSOURCE = "https://zenodo.org/api/records/24553440/files/groundsource.parquet/content"
+WARNED_SINCE = 2008
 CELL = 0.01  # degrees, the 1 km squares used outside the City of San Diego
 SINCE, LOGGED_SINCE = 1998, 2018
 KM = 1.5  # how far a past flood's influence spreads, as in county.py
@@ -41,6 +49,18 @@ FLOODS = {
     4709: ("Fort Lauderdale", "2023-04-12"), 4720: ("Vermont", "2023-07-07"), 4827: ("Western North Carolina, Helene", "2024-09-25"),
     4758: ("San Diego", "2024-01-21"),
 }
+
+# The territories have almost no flood insurance claims or weather-service reports, so FEMA's household aid after their big storms
+# and FEMA's flood map fill in. Each storm: territory, name, date. Bounding boxes: west, south, east, north.
+TERRITORIES = {"PR": "-67.95,17.85,-65.2,18.55", "VI": "-65.1,17.65,-64.55,18.45", "GU": "144.6,13.2,145.0,13.7",
+               "MP": "145.1,14.0,146.1,20.6", "AS": "-171.1,-14.6,-168.1,-11.0"}
+# Not here: Hurricanes María (4339) and Fiona (4671) in Puerto Rico. FEMA's API timed out on their million-odd registrations (Dec 2026).
+STORMS = {4571: ("PR", "the September 2020 floods", "2020-09-13"), 4649: ("PR", "the February 2022 floods", "2022-02-04"),
+          4335: ("VI", "Hurricane Irma", "2017-09-06"), 4340: ("VI", "Hurricane María", "2017-09-19"),
+          4715: ("GU", "Typhoon Mawar", "2023-05-24"), 4946: ("GU", "Super Typhoon Bavi", "2026-07-04"),
+          4396: ("MP", "Typhoon Mangkhut", "2018-09-10"), 4404: ("MP", "Super Typhoon Yutu", "2018-10-24"),
+          4910: ("MP", "Super Typhoon Sinlaku", "2026-04-11"), 4931: ("MP", "Super Typhoon Bavi", "2026-07-04"),
+          4357: ("AS", "Tropical Storm Gita", "2018-02-09")}
 
 
 def layer(service, number, where, fields, offset=0, size=100000):
@@ -102,6 +122,86 @@ def logged():
                          "state": d.STATE, "lat": d.LAT.astype(float), "lon": d.LON.astype(float)}).drop_duplicates()
 
 
+def polygons(shp):
+    """Shapes in a shapefile's .shp bytes, in record order (None for an empty record). Polygon records only, holes ignored."""
+    import struct
+    import shapely
+    out, i = [], 100
+    while i < len(shp):
+        n = struct.unpack(">i", shp[i + 4:i + 8])[0] * 2
+        c, i = shp[i + 8:i + 8 + n], i + 8 + n
+        if struct.unpack("<i", c[:4])[0] != 5:
+            out.append(None)
+            continue
+        parts, points = struct.unpack("<2i", c[36:44])
+        start = np.frombuffer(c, "<i4", parts, 44)
+        xy = np.frombuffer(c, "<f8", 2 * points, 44 + 4 * parts).reshape(-1, 2)
+        out.append(shapely.union_all([shapely.Polygon(r).buffer(0) for r in np.split(xy, start[1:]) if len(r) >= 4]))
+    return out
+
+
+def warnings():
+    """Every flash flood warning polygon the National Weather Service issued since 2008, from the Iowa Environmental Mesonet (public domain)."""
+    import shapely
+    import zipfile
+
+    def year(y):
+        z = zipfile.ZipFile(io.BytesIO(get(WARNINGS, accept="shapefile", sts=f"{y}-01-01T00:00Z", ets=f"{y + 1}-01-01T00:00Z",
+                                           limitps="yes", phenomena="FF", significance="W", timeopt="1").content))
+        name = lambda ext: next(n for n in z.namelist() if n.endswith(ext))
+        d = pd.read_csv(z.open(name(".csv")), usecols=["ISSUED", "GTYPE", "AREA_KM2"])
+        shapes = polygons(z.read(name(".shp")))
+        assert len(shapes) == len(d), f"{y}: {len(shapes)} shapes, {len(d)} rows"
+        km2 = [s.area * 111.32 ** 2 * np.cos(np.radians(s.centroid.y)) if s else np.nan for s in shapes]
+        assert 0.95 < np.nanmedian(km2 / d.AREA_KM2) < 1.05, f"{y}: shapes do not match their rows"  # the reader and the row order
+        d["wkt"] = shapely.to_wkt(np.array(shapes, object), rounding_precision=4)
+        return d[d.GTYPE == "P"].drop(columns="GTYPE")  # storm-based polygons; "C" rows repeat them by county
+    with ThreadPoolExecutor(2) as pool:
+        d = pd.concat(pool.map(year, range(WARNED_SINCE, pd.Timestamp.today().year + 1)))
+    return pd.DataFrame({"issued": d.ISSUED.str[:10], "km2": d.AREA_KM2, "wkt": d.wkt})
+
+
+def events():
+    """Floods and flash floods in NOAA's Storm Events Database since 1996, where it gives a place."""
+    import re
+    names = re.findall(r"StormEvents_details-ftp_v1\.0_d(\d{4})_c(\d{8})\.csv\.gz", get(STORM_EVENTS).text)
+    latest = pd.DataFrame(names, columns=["year", "made"]).groupby("year").made.max()
+
+    def year(y):
+        d = pd.read_csv(io.BytesIO(get(f"{STORM_EVENTS}StormEvents_details-ftp_v1.0_d{y}_c{latest[y]}.csv.gz").content), compression="gzip",
+                        usecols=["BEGIN_YEARMONTH", "BEGIN_DAY", "EVENT_TYPE", "STATE", "BEGIN_LAT", "BEGIN_LON"], dtype=str)
+        return d[d.EVENT_TYPE.isin(["Flood", "Flash Flood"])].dropna(subset=["BEGIN_LAT", "BEGIN_LON"])
+    with ThreadPoolExecutor(3) as pool:
+        d = pd.concat(pool.map(year, [y for y in latest.index if int(y) >= 1996]))
+    ym = d.BEGIN_YEARMONTH
+    return pd.DataFrame({"valid": ym.str[:4] + "-" + ym.str[4:] + "-" + d.BEGIN_DAY.str.zfill(2), "type": d.EVENT_TYPE, "state": d.STATE,
+                         "lat": d.BEGIN_LAT.astype(float), "lon": d.BEGIN_LON.astype(float)})
+
+
+def groundsource():
+    """Groundsource (Google, CC BY 4.0, doi.org/10.5281/zenodo.24553440): floods found in news reports, kept in the US and its territories."""
+    path = US / "groundsource.parquet"
+    if not path.exists():
+        path.with_suffix(".tmp").write_bytes(get(GROUNDSOURCE).content)
+        path.with_suffix(".tmp").rename(path)
+    import shapely
+    d = pd.read_parquet(path)
+    middle = shapely.centroid(shapely.from_wkb(d.geometry.values))
+    d["lat"], d["lon"] = shapely.get_y(middle), shapely.get_x(middle)
+    lat, lon = d.lat, d.lon
+    here = (lat.between(17, 50) & lon.between(-125, -66)) | (lat.between(51, 72) & lon.between(-170, -129)) | (lat.between(18.5, 22.5) & lon.between(-161, -154)) \
+        | (lat.between(17.5, 18.6) & lon.between(-68, -64.5)) | (lat.between(13, 21) & lon.between(144, 146.5)) | (lat.between(-15, -13.9) & lon.between(-171.2, -169))
+    d = d[here]  # the lower 48, Alaska, Hawaii, Puerto Rico and the Virgin Islands, Guam and the Northern Marianas, American Samoa
+    return pd.DataFrame({"valid": d.flood_start_date.str[:10], "km2": d.area_km2.round(3), "kind": d.location_type,
+                         "lat": d.lat.round(5), "lon": d.lon.round(5)})
+
+
+def territory_zones():
+    """FEMA high-risk flood zones in the five territories, one GeoJSON shape per row."""
+    from download import sd_flood_zones
+    return pd.concat([sd_flood_zones(box).assign(territory=t) for t, box in TERRITORIES.items()])
+
+
 def groups():
     """Every census block group: where its middle is and how many homes it has."""
     d = all_of("Tracts_Blocks", 11, "1=1", "GEOID,CENTLAT,CENTLON,HU100")
@@ -136,8 +236,15 @@ def homes(number):
     """Homes that applied for aid after one disaster, and how deep the water got, by block group. No personal details."""
     out = []
     while True:
-        page = get(FEMA_HOMES, **{"$filter": f"disasterNumber eq {number}", "$select": "censusGeoid,waterLevel,floodDamage", "$top": 10000,
-                                  "$skip": len(out)}).json()["IndividualsAndHouseholdsProgramValidRegistrations"]
+        for wait in (30, 120, 300, None):  # as in claims(): big disasters get empty or rate-limited answers now and then
+            try:
+                page = get(FEMA_HOMES, **{"$filter": f"disasterNumber eq {number}", "$select": "censusGeoid,waterLevel,floodDamage", "$top": 10000,
+                                          "$skip": len(out)}).json()["IndividualsAndHouseholdsProgramValidRegistrations"]
+                break
+            except (ValueError, KeyError):
+                if wait is None:
+                    raise
+                time.sleep(wait)
         out += page
         if len(page) < 10000:
             return pd.DataFrame(out, columns=["censusGeoid", "waterLevel", "floodDamage"]).rename(
@@ -147,6 +254,8 @@ def homes(number):
 def download():
     US.mkdir(parents=True, exist_ok=True)
     jobs = {"claims": claims, "logged": logged, "groups": groups, "cells": cells, "places": places,
+            "warnings": warnings, "events": events, "groundsource": groundsource, "territory_zones": territory_zones,
+            **{f"homes_{n}": (lambda n=n: homes(n)) for n in STORMS},
             **{f"homes_{n}": (lambda n=n: homes(n)) for n in FLOODS}}
     for name, job in jobs.items():
         path = US / f"{name}.csv.gz"
@@ -270,6 +379,61 @@ WARNING = ("Use with care. Tested on nine floods elsewhere in the US, these rati
            "as in Fort Lauderdale. Check FEMA's flood map too: msc.fema.gov.")
 
 
+FIPS = {"72": "PR", "78": "VI", "66": "GU", "69": "MP", "60": "AS"}
+TERRITORY_NAMES = {"PR": "Puerto Rico", "VI": "the U.S. Virgin Islands", "GU": "Guam", "MP": "the Northern Mariana Islands", "AS": "American Samoa"}
+
+
+def flooded_homes(n):
+    """Registrations for one disaster where FEMA found flood damage and water in the home, as the tests count them."""
+    h = pd.read_csv(US / f"homes_{n}.csv.gz", dtype={"geoid": str}).dropna(subset=["geoid"])
+    return h[h.flooded.fillna(False).astype(bool) & (h.water_in.fillna(0) > 0)]
+
+
+def context_lines(c, at):
+    """Lines that explain, never rate. Flash flood warnings and news-reported floods everywhere; in the territories, FEMA's flood map
+    and the homes FEMA found flooded after each storm. None of these passed the held-out tests (Dec 2026, mean AUC on FLOODS,
+    3 or more homes): the rating scored 0.590; adding warnings 0.596, Groundsource 0.603, Storm Events 0.579, but picking the best
+    on nine floods and scoring the tenth gave 0.566. Warnings alone ranked 7 of 10 floods better and failed on river and mountain
+    floods (Eastern Kentucky 0.17, Helene 0.28). Puerto Rico, 2020 floods to February 2022: rating 0.64, earlier aid 0.50, flood
+    zone 0.57. Guam, Mawar to Bavi: earlier aid 0.70 against the rating's 0.53 (1 or more flooded homes, 40 block groups), but
+    one storm is not enough to change ratings."""
+    import shapely
+    from export import plural
+    out = [[] for _ in range(len(c))]
+    w = pd.read_csv(US / "warnings.csv.gz")
+    warned = np.bincount(shapely.STRtree(shapely.from_wkt(w.wkt.values)).query(shapely.points(c.lon, c.lat), predicate="within")[0], minlength=len(c))
+    news = pd.read_csv(US / "groundsource.csv.gz").query("km2 <= 25")  # town-sized or smaller; county-wide stories say nothing about a square
+    reported = cKDTree(xyz(news.lat, news.lon)).query_ball_point(at, 2, return_length=True)
+    for i in np.flatnonzero(reported):
+        out[i].append(f"News reports placed {plural(reported[i], 'flood', 'floods')} within 2 km since {news.valid.min()[:4]} (Google Groundsource)")
+
+    territory = c.bg.str[:2].map(FIPS).to_numpy()
+    k = np.flatnonzero(pd.notna(territory))
+    zones = pd.read_csv(US / "territory_zones.csv.gz")
+    zone = shapely.union_all([z.buffer(0) for z in shapely.from_geojson(zones.geometry.values)])
+    boxes = shapely.box(c.c.to_numpy()[k] * CELL, c.r.to_numpy()[k] * CELL, (c.c.to_numpy()[k] + 1) * CELL, (c.r.to_numpy()[k] + 1) * CELL)
+    share = shapely.area(shapely.intersection(boxes, zone)) / shapely.area(boxes)
+    for i, s in zip(k, share):
+        if s >= 0.01:
+            out[i].append(f"About {max(1, round(s * 100))}% of this square is in a FEMA high-risk flood zone")
+    placed, across = [[] for _ in range(len(c))], {}
+    for n, (t, storm, date) in sorted(STORMS.items(), key=lambda x: x[1][2], reverse=True):
+        h = flooded_homes(n)
+        mine = h.geoid.value_counts().reindex(c.bg.to_numpy()[k]).fillna(0).astype(int).to_numpy()
+        for i, m in zip(k[mine > 0], mine[mine > 0]):
+            placed[i].append(f"{storm} ({date[:4]}, {plural(m, 'home', 'homes')})")
+        unplaced = int((h.geoid == "NO_INTERSECT").sum())
+        if unplaced and unplaced >= 0.9 * len(h):  # FEMA tied almost none of these to a place
+            across.setdefault(t, []).append(f"{storm} ({date[:4]}, {plural(unplaced, 'home', 'homes')})")
+    join = lambda xs: xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+    for i in k:
+        if placed[i]:
+            out[i].append(f"FEMA verified flood damage in this census neighborhood after {join(placed[i])}")
+        if territory[i] in across:
+            out[i].append(f"FEMA verified flood damage across {TERRITORY_NAMES[territory[i]]} after {join(across[territory[i]])}, without saying where")
+    return warned, out
+
+
 def export():
     """site-data/us/<lat>_<lon>.json: the 1 km squares where people live in each 1-degree square of the map."""
     import shapely
@@ -307,6 +471,7 @@ def export():
     last = lambda i: f", the latest in {latest[i]}" if isinstance(latest[i], str) else ""
     names = pd.read_csv(US / "places.csv.gz", dtype={"county": str}).set_index("county").name.reindex(c.bg.str[:5]).fillna("United States").to_numpy()
     number = pd.Series(names).groupby(names).cumcount().to_numpy() + 1
+    warned, context = context_lines(c, at)
 
     for old in (SITE / "us").glob("*.json"):
         old.unlink()
@@ -319,14 +484,16 @@ def export():
             if town[i]:
                 n = reports[i]
                 why = [f"{plural(n, 'flood or drain report', 'flood or drain reports')} to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}" if n
-                       else f"No flood or drain reports to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}, which doesn't mean it's safe", CITY_REASON]
+                       else f"No flood or drain reports to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}, which doesn't mean it's safe"]
             elif own[i]:
                 why.append(f"{plural(own[i], 'flood insurance claim', 'flood insurance claims')} in this census neighborhood{last(i)}")
             elif nearby[i]:
                 why.append(f"{plural(nearby[i], 'flood insurance claim', 'flood insurance claims')} in census neighborhoods within 3 km{last(i)}")
-            if logged[i] and not town[i]:
-                why.append(f"The National Weather Service logged flooding within 2 km {'once' if logged[i] == 1 else f'{logged[i]} times'} since {LOGGED_SINCE}")
-            why = why if town[i] else (why or ["No floods on record nearby, which doesn't mean it's safe"]) + [NATIONAL_REASON]
+            nws = [f"logged flooding within 2 km {'once' if logged[i] == 1 else f'{logged[i]} times'} since {LOGGED_SINCE}"] if logged[i] and not town[i] else []
+            nws += [f"issued {plural(warned[i], 'flash flood warning', 'flash flood warnings')} covering this spot since {WARNED_SINCE}"] if warned[i] else []
+            why += [f"The National Weather Service {' and '.join(nws)}"] if nws else []
+            why += context[i]
+            why = why + [CITY_REASON] if town[i] else (why or ["No floods on record nearby, which doesn't mean it's safe"]) + [NATIONAL_REASON]
             hood = hoods.setdefault(names[i], len(hoods))
             cells.append([int(c.r[i]), int(c.c[i]), hood, int(number[i]), [int(score[s][i]) for s in STORM_MM], "".join(level(score[s][i]) for s in STORM_MM),
                           [texts.setdefault(t, len(texts)) for t in why]])

@@ -4,7 +4,8 @@ Only national data: flood insurance claims, floods the National Weather Service 
 There are no national flood reports, drain maps or street depths, so ratings are for the neighborhood, not the street,
 and deep water is not estimated. FEMA flood zones are too big to get for the whole country, so they are used only to
 compare against in the tests.
-Cities that publish their 311 flood reports (cities.py: New York City, Chicago) are rated from those instead,
+Cities that publish their 311 flood and storm-drain reports (cities.py: New York City, Chicago, Dallas, Philadelphia)
+are rated from those instead,
 as national data ranked their neighborhoods worse than guessing. Run cities.py download and test before export.
 
 Run, in order (downloads are skipped once they are in ml/raw/us/):
@@ -258,11 +259,11 @@ def test():
 
 
 NATIONAL_REASON = "This is for the neighborhood, from past floods: we have no flood reports for this street"
-CITY_REASON = "This is for the neighborhood, from residents' flood reports to the city"
+CITY_REASON = "This is for the neighborhood, from residents' flood and storm-drain reports to the city"
 
 
 def city_note(name, accuracy, floods):
-    return (f"In {name}, ratings come from residents' flood reports to 311. Tested on the city's {' and '.join(floods) if len(floods) < 3 else ', '.join(floods[:-1]) + ' and ' + floods[-1]} "
+    return (f"In {name}, ratings come from residents' flood and storm-drain reports to 311. Tested on the city's {' and '.join(floods) if len(floods) < 3 else ', '.join(floods[:-1]) + ' and ' + floods[-1]} "
             f"{'flood' if len(floods) == 1 else 'floods'}, they ranked a neighborhood where 3 or more homes flooded above one where fewer did about {accuracy * 10:.0f} times in 10.")
 WARNING = ("Use with care. Tested on nine floods elsewhere in the US, these ratings were right only a little more often than guessing, "
            "and they missed river and mountain floods such as Helene. They did well where the same streets flood again and again, "
@@ -317,8 +318,8 @@ def export():
             why = []
             if town[i]:
                 n = reports[i]
-                why = [f"{plural(n, 'flood report', 'flood reports')} to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}" if n
-                       else f"No flood reports to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}, which doesn't mean it's safe", CITY_REASON]
+                why = [f"{plural(n, 'flood or drain report', 'flood or drain reports')} to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}" if n
+                       else f"No flood or drain reports to {town[i]}'s 311 within {SPREAD * 1000:.0f} m since {since[town[i]]}, which doesn't mean it's safe", CITY_REASON]
             elif own[i]:
                 why.append(f"{plural(own[i], 'flood insurance claim', 'flood insurance claims')} in this census neighborhood{last(i)}")
             elif nearby[i]:

@@ -34,14 +34,34 @@ CITIES = {
         "where": "sr_short_code in('AAE','AAF') AND duplicate=false AND latitude IS NOT NULL",  # water on street, water in basement
         "floods": {4728: ("July 2023", "2023-06-29"), 4749: ("September 2023", "2023-09-17"), 4819: ("July 2024", "2024-07-13")},
     },
+    "Dallas": {
+        "counties": ["48113", "48085", "48121"],
+        "tables": ["https://www.dallasopendata.com/resource/4n3h-rfqm.json"],
+        "select": "created_date,lat_long_location as location,service_request_type as kind",  # location reads "(lat,lon)"
+        "where": "service_request_type in('Flooding - Emergency - PBW','Flooding - Emergency - TPW','Storm Drainage/Flooding Complaint - DWU',"
+                 "'Inlet/Storm Drain Stopped Up - Hazardous - DWU') AND lat_long_location IS NOT NULL",
+        "floods": {4781: ("April 2024", "2024-04-26")},
+    },
+    "Philadelphia": {
+        "counties": ["42101"],
+        "carto": "SELECT requested_datetime AS created_date, lat AS latitude, lon AS longitude, service_name AS kind FROM public_cases_fc "
+                 "WHERE service_name = 'Inlet Cleaning' AND lat IS NOT NULL ORDER BY cartodb_id",
+        "floods": {4618: ("Ida", "2021-08-31")},
+    },
 }
+CARTO = "https://phl.carto.com/api/v2/sql"
 PAGE = 50000
 
 
 def reports(city):
     """Every flood-type 311 report in the city: date, place, kind."""
     spec, out = CITIES[city], []
-    for table in spec["tables"]:
+    while "carto" in spec:  # Philadelphia publishes through Carto, not Socrata
+        page = get(CARTO, q=f"{spec['carto']} LIMIT {PAGE} OFFSET {len(out)}").json()["rows"]
+        out += page
+        if len(page) < PAGE:
+            break
+    for table in spec.get("tables", []):
         rows = []
         while True:
             page = get(table, **{"$select": spec["select"], "$where": spec["where"], "$order": ":id", "$limit": PAGE, "$offset": len(rows)}).json()
@@ -51,6 +71,8 @@ def reports(city):
                 break
         out += rows
     d = pd.DataFrame(out)
+    if "location" in d:
+        d[["latitude", "longitude"]] = d.location.str.strip("()").str.split(",", expand=True)
     return pd.DataFrame({"date": d.created_date.str[:10], "lat": pd.to_numeric(d.latitude), "lon": pd.to_numeric(d.longitude), "kind": d.kind}).dropna()
 
 

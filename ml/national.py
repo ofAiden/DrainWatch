@@ -2,15 +2,14 @@
 
 Only national data: flood insurance claims, floods the National Weather Service logged, and census counts of homes.
 There are no national flood reports, drain maps or street depths, so ratings are for the neighborhood, not the street,
-and deep water is not estimated. FEMA flood zones are too big to get for the whole country, so they are used only to
-compare against in the tests.
+and deep water is not estimated.
 Cities that publish their 311 flood and storm-drain reports (cities.py: New York City, Chicago, Dallas, Philadelphia, Oakland,
 Detroit) are rated from those instead,
 as national data ranked their neighborhoods worse than guessing. Run cities.py download and test before export.
 Shown as context, never rated (they did not pass the held-out tests, see context_lines): flash flood warnings (Iowa
-Environmental Mesonet), news-reported floods (Google Groundsource), and in the territories FEMA's flood map and the homes FEMA
-found flooded after each storm. NOAA Storm Events are downloaded for the tests only: they rated worse than the weather service
-reports already used.
+Environmental Mesonet), news-reported floods (Google Groundsource), FEMA high-risk flood zones, paved share (USGS land cover),
+and in the territories buildings (FEMA USA Structures), USGS wave and surge flooding, and the homes FEMA found flooded after
+each storm. NOAA Storm Events are downloaded for the tests only: they rated worse than the weather service reports already used.
 
 Run, in order (downloads are skipped once they are in ml/raw/us/):
   .venv/bin/python ml/national.py download
@@ -35,6 +34,19 @@ LSR = "https://mesonet.agron.iastate.edu/cgi-bin/request/gis/lsr.py"
 WARNINGS = "https://mesonet.agron.iastate.edu/cgi-bin/request/gis/watchwarn.py"
 STORM_EVENTS = "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/"
 GROUNDSOURCE = "https://zenodo.org/api/records/24553440/files/groundsource.parquet/content"
+STRUCTURES = "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0/query"
+SCIENCEBASE = "https://www.sciencebase.gov/catalog/item/"
+FIRM_PANELS = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/3/query"
+FINE = 40  # grid cells per square side: 25 m
+IMPERVIOUS = "https://www.mrlc.gov/geoserver/mrlc_Fractional-Impervious-Surface-Native_{0}_year_data/wcs"
+PAVED_YEAR = 2025
+ALBERS, WEST, NORTH = "EPSG:5070", -2415585, 3314805  # the conterminous layer's projection and the top-left corner of its 30 m grid
+PIXEL, TILE = 30, 1650  # 1650 pixels of 30 m: 49.5 km tiles, about 1 MB each as PNG
+HAWAII_TILE, HAWAII_PIXEL = 0.1, 0.0002  # degrees. MRLC's Hawaii layer fails in its own projection, so it is asked in degrees
+NOT_CONUS = {"02", "15", "60", "66", "69", "72", "78"}
+# USGS wave and storm-surge flooding (Gibbs, Cole, Lowe, Reguero and Storlazzi 2019, ScienceBase 5bd77b33e4b0b3fc5ce825d8, CC0)
+COASTAL = {"PR": "5c58ab17e4b0708288ff2a9e", "VI": "5c58ab28e4b0708288ff2aa2", "GU": "5c58aaf6e4b0708288ff2a9a",
+           "MP": "5c58aacde4b0708288ff2a95", "AS": "5c548026e4b0708288fecc1f"}
 WARNED_SINCE = 2008
 CELL = 0.01  # degrees, the 1 km squares used outside the City of San Diego
 SINCE, LOGGED_SINCE = 1998, 2018
@@ -54,8 +66,8 @@ FLOODS = {
 # and FEMA's flood map fill in. Each storm: territory, name, date. Bounding boxes: west, south, east, north.
 TERRITORIES = {"PR": "-67.95,17.85,-65.2,18.55", "VI": "-65.1,17.65,-64.55,18.45", "GU": "144.6,13.2,145.0,13.7",
                "MP": "145.1,14.0,146.1,20.6", "AS": "-171.1,-14.6,-168.1,-11.0"}
-# Not here: Hurricanes María (4339) and Fiona (4671) in Puerto Rico. FEMA's API timed out on their million-odd registrations (Dec 2026).
-STORMS = {4571: ("PR", "the September 2020 floods", "2020-09-13"), 4649: ("PR", "the February 2022 floods", "2022-02-04"),
+STORMS = {4339: ("PR", "Hurricane María", "2017-09-20"), 4671: ("PR", "Hurricane Fiona", "2022-09-18"),
+          4571: ("PR", "the September 2020 floods", "2020-09-13"), 4649: ("PR", "the February 2022 floods", "2022-02-04"),
           4335: ("VI", "Hurricane Irma", "2017-09-06"), 4340: ("VI", "Hurricane María", "2017-09-19"),
           4715: ("GU", "Typhoon Mawar", "2023-05-24"), 4946: ("GU", "Super Typhoon Bavi", "2026-07-04"),
           4396: ("MP", "Typhoon Mangkhut", "2018-09-10"), 4404: ("MP", "Super Typhoon Yutu", "2018-10-24"),
@@ -123,7 +135,8 @@ def logged():
 
 
 def polygons(shp):
-    """Shapes in a shapefile's .shp bytes, in record order (None for an empty record). Polygon records only, holes ignored."""
+    """Shapes in a shapefile's .shp bytes, in record order (None for an empty record). Polygon records only: outer rings run
+    clockwise, holes counterclockwise."""
     import struct
     import shapely
     out, i = [], 100
@@ -136,7 +149,10 @@ def polygons(shp):
         parts, points = struct.unpack("<2i", c[36:44])
         start = np.frombuffer(c, "<i4", parts, 44)
         xy = np.frombuffer(c, "<f8", 2 * points, 44 + 4 * parts).reshape(-1, 2)
-        out.append(shapely.union_all([shapely.Polygon(r).buffer(0) for r in np.split(xy, start[1:]) if len(r) >= 4]))
+        rings = [shapely.linearrings(r) for r in np.split(xy, start[1:]) if len(r) >= 4]
+        # shortcut: holes are cut from all outer rings at once, wrong only for an island inside a hole inside an island
+        out.append(shapely.difference(shapely.union_all([shapely.Polygon(r).buffer(0) for r in rings if not r.is_ccw]),
+                                      shapely.union_all([shapely.Polygon(r).buffer(0) for r in rings if r.is_ccw])))
     return out
 
 
@@ -202,6 +218,208 @@ def territory_zones():
     return pd.concat([sd_flood_zones(box).assign(territory=t) for t, box in TERRITORIES.items()])
 
 
+def fema_shapes(url, box, where="1=1", size=2000):
+    """Every shape in one FEMA map layer inside a box (west,south,east,north), simplified to about 10 m.
+    A box whose page fails is split into quarters."""
+    try:
+        parts, offset = [], 0
+        while True:
+            page = get(url, geometry=box, geometryType="esriGeometryEnvelope", inSR=4326, outSR=4326, spatialRel="esriSpatialRelIntersects",
+                       where=where, outFields="OBJECTID", orderByFields="OBJECTID", maxAllowableOffset=0.0001, geometryPrecision=5,
+                       resultOffset=offset, resultRecordCount=size, f="geojson").json()
+            if "features" not in page:
+                raise RuntimeError(page)
+            parts += [f["geometry"] for f in page["features"] if f.get("geometry")]
+            offset += len(page["features"])
+            if not page["features"] or not (page.get("exceededTransferLimit") or len(page["features"]) == size):
+                return parts
+    except RuntimeError:
+        w, s, e, n = map(float, box.split(","))
+        if e - w < 0.2:
+            raise
+        mx, my = (w + e) / 2, (s + n) / 2
+        return [p for q in ((w, s, mx, my), (mx, s, e, my), (w, my, mx, n), (mx, my, e, n)) for p in fema_shapes(url, ",".join(map(str, q)), where, size)]
+
+
+def cover(geoms, la, lo):
+    """Share of each square of a 1-degree tile covered by shapes: drawn on a 25 m grid, so overlaps between shapes do not count twice.
+    Rows run south to north (square r = la * 100 + row), columns west to east."""
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+    if not geoms:
+        return np.zeros((100, 100))
+    n = 100 * FINE
+    grid = rasterize(((g, 1) for g in geoms), out_shape=(n, n), transform=from_origin(lo, la + 1, 1 / n, 1 / n), dtype="uint8")
+    return grid.reshape(100, FINE, 100, FINE).mean(axis=(1, 3))[::-1]
+
+
+def zones():
+    """Share of each square in a FEMA high-risk flood zone (share), and on a digital FEMA flood map at all (mapped), outside the
+    territories. A square with mapped 0 has no effective digital map: say nothing there, not 0%. One file per tile in us/zones/."""
+    from download import FEMA_ZONES
+    c = pd.read_csv(US / "cells.csv.gz", usecols=["r", "c", "bg"], dtype={"bg": str})
+    c = c[~c.bg.str[:2].isin(FIPS)]
+    (US / "zones").mkdir(exist_ok=True)
+
+    def tile(key):
+        (la, lo), d = key
+        path = US / "zones" / f"{la}_{lo}.csv.gz"
+        if not path.exists():
+            b = f"{lo},{la},{lo + 1},{la + 1}"
+            i, j = d.r.to_numpy() - la * 100, d.c.to_numpy() - lo * 100
+            pd.DataFrame({"r": d.r, "c": d.c, "share": cover(fema_shapes(FEMA_ZONES, b, "SFHA_TF='T'"), la, lo)[i, j].round(4),
+                          "mapped": cover(fema_shapes(FIRM_PANELS, b), la, lo)[i, j].round(3)}).to_csv(path, index=False, compression="gzip")
+        return pd.read_csv(path)
+
+    with ThreadPoolExecutor(4) as pool:  # each tile fetches one page at a time, so at most 4 requests to FEMA at once
+        d = pd.concat(pool.map(tile, c.groupby([c.r // 100, c.c // 100])))
+    return d[d.mapped > 0]
+
+
+def wcs(region, year, **params):
+    """One GetCoverage from MRLC: percent impervious, 0-100, 250 where there is no data. MRLC's WCS 2.0 fails on the year (Dec 2026),
+    and requests coarser than 30 m read overviews with values above 100, so: WCS 1.0 at full detail."""
+    from PIL import Image
+    r = get(IMPERVIOUS.format(region), service="WCS", version="1.0.0", request="GetCoverage", time=f"{year}-01-01T00:00:00.000Z",
+            coverage=f"mrlc_Fractional-Impervious-Surface-Native_{region}_year_data:Fractional-Impervious-Surface-Native_{region}_year_data", **params)
+    if not r.headers.get("content-type", "").startswith("image/"):  # the server answers errors with 200 and XML
+        raise RuntimeError(r.text[-300:])
+    return np.asarray(Image.open(io.BytesIO(r.content)))
+
+
+def by_square(a, lat, lon):
+    """Sum of percent impervious and count of pixels with data per square, from pixels and the degrees of their middles."""
+    ok = a != 250
+    key, where = np.unique(np.floor(lat[ok] / CELL).astype(np.int64) * 100000 + np.floor(lon[ok] / CELL).astype(np.int64), return_inverse=True)
+    r = (key + 50000) // 100000  # longitudes are within +-50000 squares, so this undoes r * 100000 + c
+    return pd.DataFrame({"r": r, "c": key - r * 100000, "total": np.bincount(where, np.minimum(a[ok], 100).astype(float)), "pixels": np.bincount(where)})
+
+
+def conus_tile(year, i, j):
+    """Squares in tile column i, row j of the conterminous layer, at its own 30 m pixels."""
+    from pyproj import Transformer
+    from scipy.ndimage import map_coordinates
+    x, y = WEST + i * TILE * PIXEL, NORTH - j * TILE * PIXEL
+    a = wcs("conus", year, crs=ALBERS, bbox=f"{x},{y - TILE * PIXEL},{x + TILE * PIXEL},{y}", resx=PIXEL, resy=PIXEL, format="image/png")
+    assert a.shape == (TILE, TILE), a.shape
+    # pixel middles in degrees: project a coarse grid exactly and interpolate (Albers bends far less than a metre over 1.5 km)
+    nodes = np.arange(0, TILE + 1, 50)
+    lon, lat = Transformer.from_crs(ALBERS, "EPSG:4326", always_xy=True).transform(*np.meshgrid(x + nodes * PIXEL, y - nodes[:, None] * PIXEL))
+    at = (np.mgrid[:TILE, :TILE] + 0.5) / 50
+    return by_square(a, map_coordinates(lat, at, order=1), map_coordinates(lon, at, order=1))
+
+
+def hawaii_tile(year, i, j):
+    """Squares in the 0.1-degree tile whose west edge is i tenths of a degree and south edge j tenths."""
+    w, s = i * HAWAII_TILE, j * HAWAII_TILE
+    a = wcs("hawaii", year, crs="EPSG:4326", bbox=f"{w},{s},{w + HAWAII_TILE},{s + HAWAII_TILE}", resx=HAWAII_PIXEL, resy=HAWAII_PIXEL, format="GeoTIFF")
+    lat, lon = np.meshgrid(s + HAWAII_TILE * (1 - (np.arange(a.shape[0]) + 0.5) / a.shape[0]), w + HAWAII_TILE * (np.arange(a.shape[1]) + 0.5) / a.shape[1], indexing="ij")
+    return by_square(a, lat, lon)
+
+
+def tiles_for(region, lat, lon):
+    """Tiles holding any corner of the squares around these points."""
+    from pyproj import Transformer
+    lat, lon = np.floor(np.asarray(lat) / CELL) * CELL, np.floor(np.asarray(lon) / CELL) * CELL
+    to_albers = Transformer.from_crs("EPSG:4326", ALBERS, always_xy=True)
+    out = set()
+    for dlat in (0, CELL):
+        for dlon in (0, CELL):
+            if region == "hawaii":
+                out |= set(zip(np.floor((lon + dlon) / HAWAII_TILE).astype(int), np.floor((lat + dlat) / HAWAII_TILE).astype(int)))
+            else:
+                x, y = to_albers.transform(lon + dlon, lat + dlat)
+                out |= set(zip(((x - WEST) // (TILE * PIXEL)).astype(int), ((NORTH - y) // (TILE * PIXEL)).astype(int)))
+    return sorted(out)
+
+
+def impervious(region, year, lat, lon):
+    """Mean percent impervious of every square touched by the tiles around these points. MRLC often fails a tile (HTTP 500, cut-off
+    images), so failed tiles are tried again, up to three rounds."""
+    todo, done = tiles_for(region, lat, lon), []
+    for attempt in range(3):
+        def one(t):
+            try:
+                return (conus_tile if region == "conus" else hawaii_tile)(year, *t)
+            except Exception as e:
+                print(f"  {region} tile {t}: {str(e)[:200]}", flush=True)
+        with ThreadPoolExecutor(4) as pool:
+            got = list(pool.map(one, todo))
+        done += [d for d in got if d is not None]
+        todo = [t for t, d in zip(todo, got) if d is None]
+        if not todo:
+            break
+    if todo:
+        raise RuntimeError(f"{region} {year}: {len(todo)} tiles failed")
+    d = pd.concat(done).groupby(["r", "c"], as_index=False).sum()
+    return d.assign(pct=(d.total / d.pixels).round(1), year=year)
+
+
+def paved():
+    """Share of each square paved or built over (USGS Annual NLCD fractional impervious surface, 30 m), where at least a tenth of the
+    square has data. Conterminous US and Hawaii only: MRLC has no annual layer for Alaska or the territories. About 10 hours (Dec 2026)."""
+    c = pd.read_csv(US / "cells.csv.gz", usecols=["r", "c", "lat", "lon", "bg"], dtype={"bg": str})
+    state = c.bg.str[:2]
+    d = pd.concat([impervious(region, PAVED_YEAR, x.lat, x.lon) for region, x in (("conus", c[~state.isin(NOT_CONUS)]), ("hawaii", c[state == "15"]))])
+    return c[["r", "c"]].merge(d[d.pixels >= 100], on=["r", "c"])[["r", "c", "pct", "year"]]
+
+
+def structures():
+    """Every building in the territories from FEMA USA Structures: its middle and whether FEMA classes it as a home. Census counts
+    are not used there for this: about half of Puerto Rico's housing is built informally."""
+    def page(where, offset):
+        f = get(STRUCTURES, where=where, outFields="LATITUDE,LONGITUDE,OCC_CLS", returnGeometry="false", orderByFields="OBJECTID",
+                resultOffset=offset, resultRecordCount=8000, maxRecordCountFactor=4, f="json").json()["features"]
+        return pd.DataFrame([x["attributes"] for x in f])
+    out = []
+    for fips, t in FIPS.items():
+        where = f"STATE_FIPS='{fips}'"
+        n = get(STRUCTURES, where=where, returnCountOnly="true", f="json").json()["count"]
+        with ThreadPoolExecutor(4) as pool:
+            d = pd.concat(pool.map(lambda o: page(where, o), range(0, n, 8000)))
+        if len(d) != n:
+            raise RuntimeError(f"{t}: {len(d)} of {n} buildings")
+        out.append(pd.DataFrame({"territory": t, "lat": d.LATITUDE.round(5), "lon": d.LONGITUDE.round(5), "home": d.OCC_CLS.eq("Residential").astype(int)}))
+    return pd.concat(out)
+
+
+def coastal_cells():
+    """Share of each territory square that a 100-year wave and storm-surge event floods with today's reefs (USGS `rp100_wrf` maps), and
+    the buildings whose middle it floods. Only the main islands' reef coasts were modelled: a missing square means not modelled."""
+    import pyproj
+    import shapely
+    b = pd.read_csv(US / "structures.csv.gz")
+    out = []
+    for t, item in COASTAL.items():
+        folder = US / "coastal" / t
+        facet = next(f for f in get(SCIENCEBASE + item, format="json").json()["facets"] if f["name"].endswith("floodmasks"))
+        for f in facet["files"]:
+            path = folder / f["name"].lower()
+            if path.suffix in (".shp", ".dbf", ".prj") and not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(get(f["url"]).content)
+        parts = []
+        for shp in sorted(folder.glob("*.shp")):
+            dbf = shp.with_suffix(".dbf").read_bytes()
+            n, start, width = int.from_bytes(dbf[4:8], "little"), int.from_bytes(dbf[8:10], "little"), int.from_bytes(dbf[10:12], "little")
+            names = [dbf[start + i * width + 1:start + (i + 1) * width].decode().strip() for i in range(n)]
+            to = pyproj.Transformer.from_crs(pyproj.CRS.from_wkt(shp.with_suffix(".prj").read_text()), 4326, always_xy=True)
+            parts += [shapely.transform(s, lambda xy: np.column_stack(to.transform(xy[:, 0], xy[:, 1])))
+                      for name, s in zip(names, polygons(shp.read_bytes())) if "_rp100_wrf_" in name and s is not None]
+        flood = shapely.union_all(parts)
+        shapely.prepare(flood)
+        west, south, east, north = shapely.bounds(flood)
+        r, c = np.meshgrid(np.arange(np.floor(south / CELL), np.floor(north / CELL) + 1), np.arange(np.floor(west / CELL), np.floor(east / CELL) + 1))
+        d = pd.DataFrame({"r": r.ravel().astype(int), "c": c.ravel().astype(int)})
+        d = d[shapely.intersects(flood, shapely.box(d.c * CELL, d.r * CELL, (d.c + 1) * CELL, (d.r + 1) * CELL))]
+        boxes = shapely.box(d.c * CELL, d.r * CELL, (d.c + 1) * CELL, (d.r + 1) * CELL)
+        d = d.assign(flooded_share=(shapely.area(shapely.intersection(boxes, flood)) / shapely.area(boxes)).round(4))
+        wet = b[shapely.contains_xy(flood, b.lon.to_numpy(), b.lat.to_numpy())]
+        wet = wet.groupby([np.floor(wet.lat / CELL).astype(int).rename("r"), np.floor(wet.lon / CELL).astype(int).rename("c")]).size()
+        out.append(d.merge(wet.rename("buildings_flooded").reset_index(), on=["r", "c"], how="left").fillna({"buildings_flooded": 0}))
+    return pd.concat(out).astype({"buildings_flooded": int})
+
+
 def groups():
     """Every census block group: where its middle is and how many homes it has."""
     d = all_of("Tracts_Blocks", 11, "1=1", "GEOID,CENTLAT,CENTLON,HU100")
@@ -233,12 +451,13 @@ def places():
 
 
 def homes(number):
-    """Homes that applied for aid after one disaster, and how deep the water got, by block group. No personal details."""
+    """Homes that applied for aid after one disaster with water inside, and how deep it got, by block group. No personal details.
+    Only homes with water: everything here counts only those, and it keeps Hurricane María's 1.1 million registrations to 28,533."""
     out = []
     while True:
         for wait in (30, 120, 300, None):  # as in claims(): big disasters get empty or rate-limited answers now and then
             try:
-                page = get(FEMA_HOMES, **{"$filter": f"disasterNumber eq {number}", "$select": "censusGeoid,waterLevel,floodDamage", "$top": 10000,
+                page = get(FEMA_HOMES, **{"$filter": f"disasterNumber eq {number} and waterLevel gt 0", "$select": "censusGeoid,waterLevel,floodDamage", "$top": 10000,
                                           "$skip": len(out)}).json()["IndividualsAndHouseholdsProgramValidRegistrations"]
                 break
             except (ValueError, KeyError):
@@ -255,6 +474,7 @@ def download():
     US.mkdir(parents=True, exist_ok=True)
     jobs = {"claims": claims, "logged": logged, "groups": groups, "cells": cells, "places": places,
             "warnings": warnings, "events": events, "groundsource": groundsource, "territory_zones": territory_zones,
+            "zones_cells": zones, "impervious_cells": paved, "structures": structures, "coastal_cells": coastal_cells,
             **{f"homes_{n}": (lambda n=n: homes(n)) for n in STORMS},
             **{f"homes_{n}": (lambda n=n: homes(n)) for n in FLOODS}}
     for name, job in jobs.items():
@@ -390,13 +610,22 @@ def flooded_homes(n):
 
 
 def context_lines(c, at):
-    """Lines that explain, never rate. Flash flood warnings and news-reported floods everywhere; in the territories, FEMA's flood map
-    and the homes FEMA found flooded after each storm. None of these passed the held-out tests (Dec 2026, mean AUC on FLOODS,
-    3 or more homes): the rating scored 0.590; adding warnings 0.596, Groundsource 0.603, Storm Events 0.579, but picking the best
-    on nine floods and scoring the tenth gave 0.566. Warnings alone ranked 7 of 10 floods better and failed on river and mountain
+    """Lines that explain, never rate. Flash flood warnings, news-reported floods, FEMA flood zones and paved share everywhere; in
+    the territories, buildings, wave flooding and the homes FEMA found flooded after each storm. None of these passed the held-out
+    tests (Dec 2026, mean AUC on FLOODS, 3 or more homes; to change ratings a layer had to add 0.01 and help 7 of 10 floods): the
+    rating scored 0.590; adding warnings 0.596, Groundsource 0.603, Storm Events 0.579, but picking the best on nine floods and
+    scoring the tenth gave 0.566. Flood-zone share 0.526 (flooded neighborhoods had less of their area in zones in 9 of 10), paved
+    share 0.582 (alone 0.79 in Detroit, 0.26 for Helene). Also tried and not shown: days rain topped NOAA Atlas 14's 2-year, 24-hour
+    storm since 2014 (Stage IV radar) 0.561, and on 97% of squares, so it says little; 3DEP 10 m terrain in the test areas only,
+    share in depressions over 0.5 m 0.499 (worse on all 10) and height below land within 5 km 0.568. HAND was not tried: NOAA's
+    bucket charges the downloader. Warnings alone ranked 7 of 10 floods better and failed on river and mountain
     floods (Eastern Kentucky 0.17, Helene 0.28). Puerto Rico, 2020 floods to February 2022: rating 0.64, earlier aid 0.50, flood
     zone 0.57. Guam, Mawar to Bavi: earlier aid 0.70 against the rating's 0.53 (1 or more flooded homes, 40 block groups), but
-    one storm is not enough to change ratings."""
+    one storm is not enough to change ratings. With María (4339) as history, earlier aid also beat the rating in Puerto Rico
+    on the 2020 floods (0.81 against 0.73), February 2022 (0.69 against 0.64) and Fiona (0.70 against 0.59), but counting those
+    homes as flood records in national.rate made all five territory tests worse (e.g. Fiona 0.555 against 0.586): with hundreds of
+    times more aid than claims, nearly every Puerto Rico neighborhood rises to the top nationally and the differences within the
+    island are lost. Ranking within each territory would work but changes what the levels mean, so it stays context."""
     import shapely
     from export import plural
     out = [[] for _ in range(len(c))]
@@ -407,15 +636,35 @@ def context_lines(c, at):
     for i in np.flatnonzero(reported):
         out[i].append(f"News reports placed {plural(reported[i], 'flood', 'floods')} within 2 km since {news.valid.min()[:4]} (Google Groundsource)")
 
+    square = pd.MultiIndex.from_arrays([c.r, c.c])
+    here = lambda name, col: pd.read_csv(US / name).set_index(["r", "c"])[col].reindex(square).to_numpy()
+    share = here("zones_cells.csv.gz", "share")  # NaN where there is no digital FEMA map: then nothing is said, never 0%
     territory = c.bg.str[:2].map(FIPS).to_numpy()
     k = np.flatnonzero(pd.notna(territory))
     zones = pd.read_csv(US / "territory_zones.csv.gz")
     zone = shapely.union_all([z.buffer(0) for z in shapely.from_geojson(zones.geometry.values)])
     boxes = shapely.box(c.c.to_numpy()[k] * CELL, c.r.to_numpy()[k] * CELL, (c.c.to_numpy()[k] + 1) * CELL, (c.r.to_numpy()[k] + 1) * CELL)
-    share = shapely.area(shapely.intersection(boxes, zone)) / shapely.area(boxes)
-    for i, s in zip(k, share):
-        if s >= 0.01:
-            out[i].append(f"About {max(1, round(s * 100))}% of this square is in a FEMA high-risk flood zone")
+    share[k] = shapely.area(shapely.intersection(boxes, zone)) / shapely.area(boxes)
+    # in the territories, buildings (FEMA USA Structures) rather than census homes, and USGS wave and surge flooding
+    b = pd.read_csv(US / "structures.csv.gz")
+    b = b.assign(r=np.floor(b.lat / CELL).astype(int), c=np.floor(b.lon / CELL).astype(int),
+                 zone=shapely.contains_xy(zone, b.lon.to_numpy(), b.lat.to_numpy())).groupby(["r", "c"]).zone.agg(["size", "sum"])
+    buildings, in_zone = (b[x].reindex(square).fillna(0).astype(int).to_numpy() for x in ("size", "sum"))
+    coast, coast_buildings = here("coastal_cells.csv.gz", "flooded_share"), here("coastal_cells.csv.gz", "buildings_flooded")
+    paved_pct = here("impervious_cells.csv.gz", "pct")
+    pct = lambda v: "almost all" if v >= 0.995 else f"about {max(1, round(v * 100))}%"
+    for i in range(len(c)):
+        said = []
+        if share[i] >= 0.01 or in_zone[i]:
+            said.append(f"{pct(share[i]).capitalize()} of this square" + (f", with {in_zone[i]} of its {plural(buildings[i], 'building', 'buildings')}," if in_zone[i] else "")
+                        + " is in a FEMA high-risk flood zone")
+        if coast[i] >= 0.01 or coast_buildings[i] > 0:
+            reach = f"{pct(coast[i])} of {'it' if said else 'this square'}" + (f" and {plural(int(coast_buildings[i]), 'building', 'buildings')}" if coast_buildings[i] > 0 else "")
+            said.append(f"{'in' if said else 'In'} a 100-year storm, waves and surge would reach {reach} (USGS, with today's coral reefs)")
+        if said:
+            out[i].append("; ".join(said))
+        if paved_pct[i] >= 5:  # under 5% says nothing and could read as reassurance
+            out[i].append(f"About {round(paved_pct[i])}% of this square is paved or built over (USGS land cover, {PAVED_YEAR})")
     placed, across = [[] for _ in range(len(c))], {}
     for n, (t, storm, date) in sorted(STORMS.items(), key=lambda x: x[1][2], reverse=True):
         h = flooded_homes(n)

@@ -88,6 +88,8 @@ In `by_storm`, `score` is 0 to 100 and is a ranking, **not a probability of floo
 
 A spot with no file, or no square within 5 km, has no rating.
 
+**`us-map/<storm>/<z>/<x>/<y>.png`**: the same squares drawn as standard web map tiles for zoom 3 to 8, so the whole country shows its colors without loading `us/`. Made from `us/` by `ml/overview.py` after `national.py export`. A pixel larger than a square takes the highest level in it. Tiles with no squares are missing (404).
+
 **`results.json`**: accuracy rows, `{test, model, metric, value, ci_low, ci_high, n}`. The confidence limits may be `null`. The list is empty until the model has been tested.
 
 Changes to this format may only add fields.

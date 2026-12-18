@@ -24,6 +24,7 @@ DW.load().then(D => {
     const s = meta.storms.find(x => x.id === id);
     document.getElementById("stormnote").textContent = `${s.label}: ${s.rain_mm_24h} mm of rain in 24 hours, the same everywhere on the map.`;
     legendTitle.textContent = `Flood risk, ${s.label.toLowerCase()}`;
+    map.getSource("us-map")?.setTiles(usMap(id));
     draw(); if (selected && !quiet) show(selected);
   }
 
@@ -41,6 +42,8 @@ DW.load().then(D => {
 
   // The rest of the United States: 1 km squares in a file for each 1-degree square of the map, loaded when someone looks there.
   const usAreas = [], tiles = {};
+  // ...and, farther out than that, as map pictures of every square (ml/overview.py), so the colors show at once
+  const usMap = id => [new URL("../site-data/us-map/", location.href).href + id + "/{z}/{x}/{y}.png"];
   const US_LEVEL = {h: "high", m: "medium", n: "none"};
   function usTile(lat, lon) {
     const key = `${Math.floor(lat)}_${Math.floor(lon)}`;
@@ -68,6 +71,8 @@ DW.load().then(D => {
     const empty = {type: "FeatureCollection", features: []}, before = DW.firstLabel(map), round = {"line-cap": "round", "line-join": "round"};
     map.addSource("areas", {type: "geojson", data: empty});
     map.addSource("streets", {type: "geojson", data: empty});
+    map.addSource("us-map", {type: "raster", tiles: usMap(storm), tileSize: 256, minzoom: 3, maxzoom: 8});
+    map.addLayer({id: "us-map", type: "raster", source: "us-map", maxzoom: 9, paint: {"raster-resampling": "nearest"}}, before);
     map.addLayer({id: "areas", type: "fill", source: "areas",
       paint: {"fill-color": DW.colorBy, "fill-opacity": ["match", ["get", "p"], "none", .05, "low", .08, "medium", .16, .3]}}, before);
     map.addLayer({id: "streets", type: "line", source: "streets", filter: ["!=", ["get", "p"], "low"], layout: round,

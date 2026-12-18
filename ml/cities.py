@@ -5,9 +5,19 @@ National data rates neighborhoods; these reports say which streets residents saw
 Run, in order:
   .venv/bin/python ml/cities.py download   # ml/raw/cities/
   .venv/bin/python ml/cities.py test       # each city's FEMA floods, rated from reports made before them
+
+A city stays in CITIES only if its 311 rating beat national data on its own FEMA floods (mean AUC, 3 or more homes, above 0.6).
+Tried and not used (AUC of 311 rating vs national data only):
+  New Orleans (data.nola.gov 2jgv-pqrq, drainage and catch basin requests since 2019): Zeta 0.35 vs 0.28, Ida 0.29 vs 0.40; worse than guessing.
+  Baton Rouge (data.brla.gov 7ixm-mnvx, flooding, standing water, drainage since 2016): August 2016 0.57 vs 0.86 (7 months of reports),
+    May 2021 0.45 vs 0.58, Ida 0.51 vs 0.50.
+  Nashville (hubNashville 311 on ArcGIS, flooding issues and blocked drains since 2017): March 2021 0.51 vs 0.56.
+  San Francisco (data.sfgov.org vw6y-z8j6, sewer flooding since 2008): no FEMA household aid for a flood in San Francisco County.
+  Pittsburgh, Baltimore: no FEMA household aid for a flood in Allegheny County or Baltimore City since 2014, so nothing to test on.
 """
 import json
 import sys
+import time
 
 import numpy as np
 import pandas as pd
@@ -48,6 +58,23 @@ CITIES = {
                  "WHERE service_name = 'Inlet Cleaning' AND lat IS NOT NULL ORDER BY cartodb_id",
         "floods": {4618: ("Ida", "2021-08-31")},
     },
+    "Oakland": {
+        "counties": ["06001"],
+        "tables": ["https://data.oaklandca.gov/resource/quth-gb8e.json"],
+        "select": "datetimeinit as created_date,sry as latitude,srx as longitude,description as kind",  # reqaddress holds broken points
+        "where": "description in('Storm Drains - Clogged (Flooding)','Streets/Sidewalks - Pooling Water','Watershed - Overflow from a Creek') "
+                 "AND sry IS NOT NULL",
+        "floods": {4683: ("New Year's 2023", "2022-12-27")},
+    },
+    "Detroit": {
+        "counties": ["26163"],
+        "arcgis": "https://services2.arcgis.com/qvkbeam7Wirps6zC/arcgis/rest/services/improve_detroit/FeatureServer/0/query",
+        "where": "request_type = 'Blocked Catch Basin' OR request_type = 'Investigate Blocked Basin Street' "  # this server refuses IN (...)
+                 "OR request_type = 'Investigate Blocked Basin Alley'",
+        "fields": {"created_at": "created_date", "latitude": "latitude", "longitude": "longitude", "request_type": "kind"},
+        "order": "ObjectId",
+        "floods": {4607: ("June 2021", "2021-06-25"), 4757: ("August 2023", "2023-08-24")},
+    },
 }
 CARTO = "https://phl.carto.com/api/v2/sql"
 PAGE = 50000
@@ -60,6 +87,19 @@ def reports(city):
         page = get(CARTO, q=f"{spec['carto']} LIMIT {PAGE} OFFSET {len(out)}").json()["rows"]
         out += page
         if len(page) < PAGE:
+            break
+    while "arcgis" in spec:  # Detroit publishes through ArcGIS, a page of 1,000 at most
+        for wait in (30, 60, 120, None):  # Detroit's server sometimes answers a slow query with an error, then serves it on a retry
+            page = get(spec["arcgis"], where=spec["where"], outFields=",".join(spec["fields"]), orderByFields=spec["order"], returnGeometry="false",
+                       resultOffset=len(out), resultRecordCount=1000, f="json").json()
+            if "features" in page or not wait:
+                break
+            time.sleep(wait)
+        page = page["features"]
+        out += [{spec["fields"][k]: v for k, v in f["attributes"].items()} for f in page]
+        print(f"  {city}: {len(out):,}", flush=True)
+        if len(page) < 1000:
+            out = [{**x, "created_date": str(pd.to_datetime(x["created_date"], unit="ms"))} for x in out]  # epoch milliseconds, UTC
             break
     for table in spec.get("tables", []):
         rows = []

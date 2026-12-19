@@ -618,8 +618,8 @@ def context_lines(c, at):
     share 0.582 (alone 0.79 in Detroit, 0.26 for Helene). Also tried and not shown: days rain topped NOAA Atlas 14's 2-year, 24-hour
     storm since 2014 (Stage IV radar) 0.561, and on 97% of squares, so it says little; 3DEP 10 m terrain in the test areas only,
     share in depressions over 0.5 m 0.499 (worse on all 10) and height below land within 5 km 0.568. HAND (CFIM 10 m, share
-    under 2 m above a stream) was stopped after 2 floods because the only free copy sends about 35 KB/s: it made both worse
-    (St. Louis 0.526 to 0.483, Fort Lauderdale 0.815 to 0.777; alone 0.452 and 0.648). Warnings alone ranked 7 of 10 floods better and failed on river and mountain
+    under 2 m above a stream) was stopped after 5 floods because the only free copy is slow: worse on all 5, 0.634 to 0.549
+    (Detroit 0.584 to 0.351, alone 0.267; Waverly only partly covered), so it could no longer pass. Warnings alone ranked 7 of 10 floods better and failed on river and mountain
     floods (Eastern Kentucky 0.17, Helene 0.28). Puerto Rico, 2020 floods to February 2022: rating 0.64, earlier aid 0.50, flood
     zone 0.57. Guam, Mawar to Bavi: earlier aid 0.70 against the rating's 0.53 (1 or more flooded homes, 40 block groups), but
     one storm is not enough to change ratings. With María (4339) as history, earlier aid also beat the rating in Puerto Rico

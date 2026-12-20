@@ -659,7 +659,8 @@ def context_lines(c, at):
     share in depressions over 0.5 m 0.499 (worse on all 10) and height below land within 5 km 0.568. HAND (CFIM 10 m, share
     under 2 m above a stream) was stopped after 5 floods because the only free copy is slow: worse on all 5, 0.634 to 0.549
     (Detroit 0.584 to 0.351, alone 0.267; Waverly only partly covered), so it could no longer pass. EPA combined sewer overflow
-    outfalls within 3 km 0.590 (helped in all four sewer cities, Detroit 0.584 to 0.638, but most test floods have none). Passed
+    outfalls within 3 km 0.590 (helped in all four sewer cities, Detroit 0.584 to 0.638, but most test floods have none). USDA soils
+    in the test areas: share in slow-draining group D 0.576, hydric (former wetland) share 0.521 (Detroit alone 0.17). Passed
     and now rated (national.rate): share of homes built before 1960, 0.641, better on 8 of 10 (worse only in Vermont, a river
     flood); within income thirds of each test area still +0.045 on 8, within size fifths +0.051, and income alone 0.632. Warnings alone ranked 7 of 10 floods better and failed on river and mountain
     floods (Eastern Kentucky 0.17, Helene 0.28). Puerto Rico, 2020 floods to February 2022: rating 0.64, earlier aid 0.50, flood

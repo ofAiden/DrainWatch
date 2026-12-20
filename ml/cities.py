@@ -13,6 +13,8 @@ Tried and not used (AUC of 311 rating vs national data only):
     May 2021 0.45 vs 0.58, Ida 0.51 vs 0.50.
   Nashville (hubNashville 311 on ArcGIS, flooding issues and blocked drains since 2017): March 2021 0.51 vs 0.56.
   San Francisco (data.sfgov.org vw6y-z8j6, sewer flooding since 2008): no FEMA household aid for a flood in San Francisco County.
+  Oakland (data.oaklandca.gov quth-gb8e, clogged storm drains, pooling water, creek overflow): New Year's 2023 0.648 vs 0.667
+    once national data added housing age (Dec 20, 2026); before, 311 beat it.
   Pittsburgh, Baltimore: no FEMA household aid for a flood in Allegheny County or Baltimore City since 2014, so nothing to test on.
 """
 import json
@@ -57,14 +59,6 @@ CITIES = {
         "carto": "SELECT requested_datetime AS created_date, lat AS latitude, lon AS longitude, service_name AS kind FROM public_cases_fc "
                  "WHERE service_name = 'Inlet Cleaning' AND lat IS NOT NULL ORDER BY cartodb_id",
         "floods": {4618: ("Ida", "2021-08-31")},
-    },
-    "Oakland": {
-        "counties": ["06001"],
-        "tables": ["https://data.oaklandca.gov/resource/quth-gb8e.json"],
-        "select": "datetimeinit as created_date,sry as latitude,srx as longitude,description as kind",  # reqaddress holds broken points
-        "where": "description in('Storm Drains - Clogged (Flooding)','Streets/Sidewalks - Pooling Water','Watershed - Overflow from a Creek') "
-                 "AND sry IS NOT NULL",
-        "floods": {4683: ("New Year's 2023", "2022-12-27")},
     },
     "Detroit": {
         "counties": ["26163"],
@@ -190,7 +184,7 @@ def test():
             at, rb = xyz(a.lat, a.lon), r[r.date < date]
             y = (h.geoid.value_counts().reindex(a.geoid).fillna(0) >= 3).to_numpy()
             deep = h[h.water_in >= 12].geoid.value_counts().reindex(a.geoid).fillna(0).to_numpy() / a.homes.to_numpy() >= 0.01
-            national = rate(at, before, logs[logs.valid < date])
+            national = rate(at, before, logs[logs.valid < date], a.old)
             scores = {"Floodless, national data only": national}
             for km in (0.5, 1.5):
                 scores[f"311 flood reports per home ({km} km)"] = per_home(at, before, rb, km)

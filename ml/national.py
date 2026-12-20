@@ -1,9 +1,10 @@
 """Floodless for the rest of the United States: ratings from past floods nearby, the method used outside the City of San Diego.
 
-Only national data: flood insurance claims, floods the National Weather Service logged, and census counts of homes.
+Only national data: flood insurance claims, floods the National Weather Service logged, the share of homes built before 1960
+(Census ACS, the one added layer that passed the held-out tests), and census counts of homes.
 There are no national flood reports, drain maps or street depths, so ratings are for the neighborhood, not the street,
 and deep water is not estimated.
-Cities that publish their 311 flood and storm-drain reports (cities.py: New York City, Chicago, Dallas, Philadelphia, Oakland,
+Cities that publish their 311 flood and storm-drain reports (cities.py: New York City, Chicago, Dallas, Philadelphia and
 Detroit) are rated from those instead,
 as national data ranked their neighborhoods worse than guessing. Run cities.py download and test before export.
 Shown as context, never rated (they did not pass the held-out tests, see context_lines): flash flood warnings (Iowa
@@ -40,6 +41,10 @@ FIRM_PANELS = "https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServ
 FINE = 40  # grid cells per square side: 25 m
 IMPERVIOUS = "https://www.mrlc.gov/geoserver/mrlc_Fractional-Impervious-Surface-Native_{0}_year_data/wcs"
 PAVED_YEAR = 2025
+# Census ACS 5-year summary files: one file per table, every geography, no key (the API asks for one since Dec 2026)
+ACS = "https://www2.census.gov/programs-surveys/acs/summary_file/{0}/table-based-SF/data/5YRData/acsdt5y{0}-{1}.dat"
+ACS_YEAR = 2022  # 2018-2022: on 2020 block groups; the ones out before the 2021 test floods are on 2010 block groups
+OLD = ["B25034_E009", "B25034_E010", "B25034_E011"]  # homes built 1950-59, 1940-49, 1939 or earlier
 ALBERS, WEST, NORTH = "EPSG:5070", -2415585, 3314805  # the conterminous layer's projection and the top-left corner of its 30 m grid
 PIXEL, TILE = 30, 1650  # 1650 pixels of 30 m: 49.5 km tiles, about 1 MB each as PNG
 HAWAII_TILE, HAWAII_PIXEL = 0.1, 0.0002  # degrees. MRLC's Hawaii layer fails in its own projection, so it is asked in degrees
@@ -470,9 +475,37 @@ def homes(number):
                 columns={"censusGeoid": "geoid", "waterLevel": "water_in", "floodDamage": "flooded"})
 
 
+def acs_table(table, year=ACS_YEAR):
+    """One ACS 5-year table for every block group (summary level 150), keyed by the 12-digit GEOID."""
+    d = pd.read_csv(io.BytesIO(get(ACS.format(year, table)).content), sep="|", dtype=str)
+    d = d[d.GEO_ID.str.startswith("1500000US")]
+    return d.drop(columns="GEO_ID").apply(pd.to_numeric, errors="coerce").set_index(d.GEO_ID.str[9:].rename("geoid"))
+
+
+def connecticut(d):
+    """Back to 2020 county codes: from 2022 the ACS puts Connecticut in planning regions, with the same tract and block group numbers.
+    The few numbers used in more than one old county cannot be placed this way and are dropped."""
+    g = pd.read_csv(US / "groups.csv.gz", dtype={"geoid": str}, usecols=["geoid"]).geoid
+    key = lambda s: s.str[:2] + s.str[5:]  # state, tract, block group
+    old = g[g.str[:2] == "09"]
+    old = old[~key(old).duplicated(keep=False)]
+    ct = d.geoid.str[:2] == "09"
+    clash = ct & key(d.geoid).duplicated(keep=False)
+    d.loc[ct, "geoid"] = key(d.geoid[ct]).map(dict(zip(key(old), old)))
+    return d[~clash].dropna(subset=["geoid"])
+
+
+def housing():
+    """Share of homes built before 1960 in each block group of the 50 states, DC and Puerto Rico (the ACS skips the other
+    territories). 50 MB. Older neighborhoods have storm drains and sewers built to older standards, and more basements."""
+    built = acs_table("b25034")
+    d = pd.DataFrame({"units": built.B25034_E001, "pre1960": built[OLD].sum(axis=1)}).reset_index()
+    return connecticut(d.assign(pre1960_share=(d.pre1960 / d.units.where(d.units > 0)).round(4)))[["geoid", "units", "pre1960_share"]]
+
+
 def download():
     US.mkdir(parents=True, exist_ok=True)
-    jobs = {"claims": claims, "logged": logged, "groups": groups, "cells": cells, "places": places,
+    jobs = {"claims": claims, "logged": logged, "groups": groups, "cells": cells, "places": places, "housing_groups": housing,
             "warnings": warnings, "events": events, "groundsource": groundsource, "territory_zones": territory_zones,
             "zones_cells": zones, "impervious_cells": paved, "structures": structures, "coastal_cells": coastal_cells,
             **{f"homes_{n}": (lambda n=n: homes(n)) for n in STORMS},
@@ -508,8 +541,10 @@ def near(to, tree, weight, within=None, km=KM):
     return out
 
 
-def rate(points, g, logs):
-    """0 to 1: the share of US homes whose neighborhoods have had less flooding than each place. As county.rate."""
+def rate(points, g, logs, old):
+    """0 to 1: the share of US homes whose neighborhoods have had less flooding than each place, from claims, weather service
+    reports and `old`, the share of homes built before 1960 in each place's block group (NaN if unknown: the middle standing).
+    As county.rate. Housing age passed the held-out tests (mean AUC 0.590 to 0.641, better on 8 of 10 floods; see context_lines)."""
     homes, logged_at = cKDTree(xyz(g.lat, g.lon)), cKDTree(xyz(logs.lat, logs.lon))
 
     def measures(to):
@@ -518,17 +553,21 @@ def rate(points, g, logs):
     reference = (g.homes > 50).values
     weight = g.homes.values[reference]
 
-    def standing(values, against):
+    def standing(values, against, w=weight):
         order = np.argsort(against)
-        return np.r_[0, np.cumsum(weight[order])][np.searchsorted(against[order], values)] / weight.sum()
+        return np.r_[0, np.cumsum(w[order])][np.searchsorted(against[order], values)] / w.sum()
 
+    ref_old = g.old.values[reference]
+    known = np.isfinite(ref_old)
+    built = lambda v: np.where(np.isfinite(v), standing(np.nan_to_num(v), ref_old[known], weight[known]), 0.5)
     against = measures(xyz(g.lat, g.lon)[reference])
-    both = lambda m: sum(standing(v, r) for v, r in zip(m, against))
-    return standing(both(measures(points)), both(against))
+    total = lambda m, v: sum(standing(x, r) for x, r in zip(m, against)) + built(v)
+    return standing(total(measures(points), np.asarray(old, float)), total(against, ref_old))
 
 
 def load():
     g = pd.read_csv(US / "groups.csv.gz", dtype={"geoid": str})
+    g["old"] = pd.read_csv(US / "housing_groups.csv.gz", dtype={"geoid": str}).set_index("geoid").pre1960_share.reindex(g.geoid).values
     claims = pd.read_csv(US / "claims.csv.gz", dtype={"geoid": str})
     return g, claims[claims.lost >= str(SINCE)], pd.read_csv(US / "logged.csv.gz")
 
@@ -573,7 +612,7 @@ def test():
         print(f"\n{name}: {len(h):,} homes with water, {h.geoid.isin(set(g.geoid)).mean():.0%} in today's block groups; {len(a):,} block groups in {len(set(a.geoid.str[:5]))} counties")
         y = (h.geoid.value_counts().reindex(a.geoid).fillna(0) >= 3).to_numpy()
         deep = (h[h.water_in >= 12].geoid.value_counts().reindex(a.geoid).fillna(0).to_numpy() / a.homes.to_numpy() >= 0.01)
-        scores = {"Floodless": rate(xyz(a.lat, a.lon), before, logs[logs.valid < date]), "Flood insurance claims alone": (a.records / a.homes).to_numpy()}
+        scores = {"Floodless": rate(xyz(a.lat, a.lon), before, logs[logs.valid < date], a.old), "Flood insurance claims alone": (a.records / a.homes).to_numpy()}
         try:
             scores["FEMA flood zone"] = zone_share(n, a)
         except Exception as e:  # a test without the flood zone comparison is still a test
@@ -619,7 +658,10 @@ def context_lines(c, at):
     storm since 2014 (Stage IV radar) 0.561, and on 97% of squares, so it says little; 3DEP 10 m terrain in the test areas only,
     share in depressions over 0.5 m 0.499 (worse on all 10) and height below land within 5 km 0.568. HAND (CFIM 10 m, share
     under 2 m above a stream) was stopped after 5 floods because the only free copy is slow: worse on all 5, 0.634 to 0.549
-    (Detroit 0.584 to 0.351, alone 0.267; Waverly only partly covered), so it could no longer pass. Warnings alone ranked 7 of 10 floods better and failed on river and mountain
+    (Detroit 0.584 to 0.351, alone 0.267; Waverly only partly covered), so it could no longer pass. EPA combined sewer overflow
+    outfalls within 3 km 0.590 (helped in all four sewer cities, Detroit 0.584 to 0.638, but most test floods have none). Passed
+    and now rated (national.rate): share of homes built before 1960, 0.641, better on 8 of 10 (worse only in Vermont, a river
+    flood); within income thirds of each test area still +0.045 on 8, within size fifths +0.051, and income alone 0.632. Warnings alone ranked 7 of 10 floods better and failed on river and mountain
     floods (Eastern Kentucky 0.17, Helene 0.28). Puerto Rico, 2020 floods to February 2022: rating 0.64, earlier aid 0.50, flood
     zone 0.57. Guam, Mawar to Bavi: earlier aid 0.70 against the rating's 0.53 (1 or more flooded homes, 40 block groups), but
     one storm is not enough to change ratings. With María (4339) as history, earlier aid also beat the rating in Puerto Rico
@@ -695,7 +737,8 @@ def export():
     covered = shapely.STRtree([shapely.box(*a["bbox"]) for a in areas]).query(shapely.points(c.lon, c.lat), predicate="within")[0]
     c = c.drop(index=c.index[covered]).reset_index(drop=True)
     at = xyz(c.lat, c.lon)
-    c["rating"] = rate(at, g, logs)
+    pre1960 = g.set_index("geoid").old.reindex(c.bg).to_numpy()
+    c["rating"] = rate(at, g, logs, pre1960)
     # cities that publish their 311 flood reports: rated from those instead, as tested in cities.py
     from cities import SPREAD, ratings, tested
     town, reports, since = np.full(len(c), None, object), np.zeros(len(c)), {}
@@ -742,7 +785,10 @@ def export():
             nws = [f"logged flooding within 2 km {'once' if logged[i] == 1 else f'{logged[i]} times'} since {LOGGED_SINCE}"] if logged[i] and not town[i] else []
             nws += [f"issued {plural(warned[i], 'flash flood warning', 'flash flood warnings')} covering this spot since {WARNED_SINCE}"] if warned[i] else []
             why += [f"The National Weather Service {' and '.join(nws)}"] if nws else []
-            why += context[i]
+            # 40% or more only: a low share would read as "newer, so safe"
+            why += [f"About {round(pre1960[i] * 100)}% of homes in this census neighborhood were built before 1960, when storm drains and sewers "
+                    f"were built to older standards (Census, {ACS_YEAR - 4}-{ACS_YEAR})"] if pre1960[i] >= 0.4 and not town[i] else []
+            why += context[i][:max(0, 5 - len(why))]  # the contract allows 6 reasons; the last is the closing note below
             why = why + [CITY_REASON] if town[i] else (why or ["No floods on record nearby, which doesn't mean it's safe"]) + [NATIONAL_REASON]
             hood = hoods.setdefault(names[i], len(hoods))
             cells.append([int(c.r[i]), int(c.c[i]), hood, int(number[i]), [int(score[s][i]) for s in STORM_MM], "".join(level(score[s][i]) for s in STORM_MM),

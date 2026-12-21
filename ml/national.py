@@ -8,7 +8,7 @@ Cities that publish their 311 flood and storm-drain reports (cities.py: New York
 Detroit) are rated from those instead,
 as national data ranked their neighborhoods worse than guessing. Run cities.py download and test before export.
 Shown as context, never rated (they did not pass the held-out tests, see context_lines): flash flood warnings (Iowa
-Environmental Mesonet), news-reported floods (Google Groundsource), FEMA high-risk flood zones, paved share (USGS land cover),
+Environmental Mesonet), news-reported floods (Google Groundsource), FEMA high-risk flood zones, paved share (USGS land cover), combined sewer overflow outfalls (EPA),
 and in the territories buildings (FEMA USA Structures), USGS wave and surge flooding, and the homes FEMA found flooded after
 each storm. NOAA Storm Events are downloaded for the tests only: they rated worse than the weather service reports already used.
 
@@ -45,6 +45,8 @@ PAVED_YEAR = 2025
 ACS = "https://www2.census.gov/programs-surveys/acs/summary_file/{0}/table-based-SF/data/5YRData/acsdt5y{0}-{1}.dat"
 ACS_YEAR = 2022  # 2018-2022: on 2020 block groups; the ones out before the 2021 test floods are on 2010 block groups
 OLD = ["B25034_E009", "B25034_E010", "B25034_E011"]  # homes built 1950-59, 1940-49, 1939 or earlier
+CSO = "https://echo.epa.gov/files/echodownloads/ALL_CSO_downloads.zip"
+CSO_KM = 3
 ALBERS, WEST, NORTH = "EPSG:5070", -2415585, 3314805  # the conterminous layer's projection and the top-left corner of its 30 m grid
 PIXEL, TILE = 30, 1650  # 1650 pixels of 30 m: 49.5 km tiles, about 1 MB each as PNG
 HAWAII_TILE, HAWAII_PIXEL = 0.1, 0.0002  # degrees. MRLC's Hawaii layer fails in its own projection, so it is asked in degrees
@@ -503,11 +505,36 @@ def housing():
     return connecticut(d.assign(pre1960_share=(d.pre1960 / d.units.where(d.units > 0)).round(4)))[["geoid", "units", "pre1960_share"]]
 
 
+def outfalls():
+    """Every combined sewer overflow outfall in EPA's National CSO Inventory (ECHO, updated weekly; EPA puts it at about 90% of
+    outfalls, Sep 2023), with its own coordinates. Closed ones (CLS) are kept, flagged. About 1,300 without coordinates,
+    mostly in Ohio, are left out."""
+    import zipfile
+    z = zipfile.ZipFile(io.BytesIO(get(CSO).content))
+    d = pd.read_csv(z.open("ALL_CSO_DOWNLOADS.csv"), dtype=str, encoding="latin-1")
+    d = d.sort_values("PF_LAT", na_position="last").drop_duplicates("NPDESID_PFID").dropna(subset=["PF_LAT", "PF_LON"])  # repeated rows, some without coordinates
+    lon = pd.to_numeric(d.PF_LON)
+    return pd.DataFrame({"outfall": d.NPDESID_PFID, "state": d.STATE_CODE, "closed": d.PF_CHARACTER.str.contains("CLS").astype(int),
+                         "permit_from": pd.to_datetime(d.EFFECTIVE_DATE, format="%m/%d/%Y", errors="coerce").dt.strftime("%Y-%m-%d"),
+                         "lat": pd.to_numeric(d.PF_LAT).round(5), "lon": -lon.abs().round(5)})  # a few Ohio rows lost the minus sign; all US outfalls are west
+
+
+def sewers_cells():
+    """CSO outfalls within 3 km of each square's home-weighted middle, all and still open. Squares with none are left out."""
+    o = pd.read_csv(US / "cso_outfalls.csv.gz")
+    c = pd.read_csv(US / "cells.csv.gz", usecols=["r", "c", "lat", "lon"])
+    tree, at = cKDTree(xyz(o.lat, o.lon)), xyz(c.lat, c.lon)
+    c["outfalls"] = near(at, tree, np.ones(len(o)), within=CSO_KM).astype(int)
+    c["open_outfalls"] = near(at, tree, 1 - o.closed.to_numpy(float), within=CSO_KM).astype(int)
+    return c.loc[c.outfalls > 0, ["r", "c", "outfalls", "open_outfalls"]]
+
+
 def download():
     US.mkdir(parents=True, exist_ok=True)
     jobs = {"claims": claims, "logged": logged, "groups": groups, "cells": cells, "places": places, "housing_groups": housing,
             "warnings": warnings, "events": events, "groundsource": groundsource, "territory_zones": territory_zones,
             "zones_cells": zones, "impervious_cells": paved, "structures": structures, "coastal_cells": coastal_cells,
+            "cso_outfalls": outfalls, "sewers_cells": sewers_cells,
             **{f"homes_{n}": (lambda n=n: homes(n)) for n in STORMS},
             **{f"homes_{n}": (lambda n=n: homes(n)) for n in FLOODS}}
     for name, job in jobs.items():
@@ -649,7 +676,7 @@ def flooded_homes(n):
 
 
 def context_lines(c, at):
-    """Lines that explain, never rate. Flash flood warnings, news-reported floods, FEMA flood zones and paved share everywhere; in
+    """Lines that explain, never rate. Flash flood warnings, news-reported floods, FEMA flood zones, paved share and open combined sewer outfalls everywhere; in
     the territories, buildings, wave flooding and the homes FEMA found flooded after each storm. None of these passed the held-out
     tests (Dec 2026, mean AUC on FLOODS, 3 or more homes; to change ratings a layer had to add 0.01 and help 7 of 10 floods): the
     rating scored 0.590; adding warnings 0.596, Groundsource 0.603, Storm Events 0.579, but picking the best on nine floods and
@@ -698,6 +725,7 @@ def context_lines(c, at):
     buildings, in_zone = (b[x].reindex(square).fillna(0).astype(int).to_numpy() for x in ("size", "sum"))
     coast, coast_buildings = here("coastal_cells.csv.gz", "flooded_share"), here("coastal_cells.csv.gz", "buildings_flooded")
     paved_pct = here("impervious_cells.csv.gz", "pct")
+    open_outfalls = here("sewers_cells.csv.gz", "open_outfalls")  # NaN where none: then nothing is said, never "no combined sewers"
     pct = lambda v: "almost all" if v >= 0.995 else f"about {max(1, round(v * 100))}%"
     for i in range(len(c)):
         said = []
@@ -711,6 +739,9 @@ def context_lines(c, at):
             out[i].append("; ".join(said))
         if paved_pct[i] >= 5:  # under 5% says nothing and could read as reassurance
             out[i].append(f"About {round(paved_pct[i])}% of this square is paved or built over (USGS land cover, {PAVED_YEAR})")
+        if open_outfalls[i] >= 1:
+            out[i].append(f"EPA lists {plural(open_outfalls[i], 'combined sewer overflow outfall', 'combined sewer overflow outfalls')} within "
+                          f"{CSO_KM} km: older sewers that carry rain and sewage in the same pipes, which can back up in heavy rain")
     placed, across = [[] for _ in range(len(c))], {}
     for n, (t, storm, date) in sorted(STORMS.items(), key=lambda x: x[1][2], reverse=True):
         h = flooded_homes(n)
